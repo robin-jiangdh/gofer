@@ -195,7 +195,8 @@ func RunShared(rootCtx context.Context) error {
 	h.StartMailTransfers(ctx)
 	h.RegisterRoutes(mux)
 	registerIngestOperations(mux, ingestHandler)
-	ingestpreview.Register(mux, sharedPreview(db, accountStore, accountID))
+	previewService := sharedPreview(db, accountStore, accountID)
+	ingestpreview.Register(mux, previewService)
 	if httpConfig.OutlookWebhooks {
 		mux.Handle("POST "+httpguard.OutlookWebhookPath, mail.OutlookWebhookHandler(syncer))
 	}

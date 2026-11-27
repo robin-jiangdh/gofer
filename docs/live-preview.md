@@ -1,4 +1,4 @@
-# Live mailbox preview (Stage 4a)
+# Live mailbox preview and list (Stage 4a/4b)
 
 Set `GOFER_PREVIEW_CONFIG` to a strict JSON configuration file, for example
 `preview.example.json`, and explicitly set `enabled` to true. Preview stays
@@ -23,6 +23,35 @@ includes retries and parsing. Waiting requests have a 30-second overall
 operation deadline; cancellation while waiting opens no connection. Transient
 failures use the existing IMAP classifier, at most three attempts, 100/200 ms
 backoff, and a fresh short connection for each attempt. Each client is closed.
+
+## Live list and Elasticsearch copy (Stage 4b)
+
+`GET /preview/list?folder=INBOX[&before=UID][&limit=N]` always reads one live
+UID window from IMAP and returns those rows in descending UID order. `before`
+is exclusive, the default page limit is 50, and the maximum is 200. The
+response is JSON with `folder`, `uidvalidity`, `es_status`, and `items`; it has
+`Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and a restrictive
+default CSP. The list route uses the same enabled gate, folder allowlist, and
+guarded mux as preview. It does not use ES for reads.
+
+When `es.enabled` is true, each live row is PUT to the `mail_list` index. The
+document key is `QQEmailID|url.PathEscape(folder)|uid`, where QQEmailID is
+`X-QQ-Mid` or the existing D-34 fallback. Using QQEmailID as the first
+component intentionally deviates from literal `(x-qq-mid, folder, uid)` so
+preview, ingest, and list use identical durable identity. Documents contain
+headers and IMAP metadata only. ES is a best-effort write-through copy: an ES
+failure returns live rows with `es_status=degraded`; disabled ES reports
+`disabled`. The list endpoint never reads that copy.
+
+`es` uses the ingest ES connection shape: `enabled`, `addresses`, `timeout`,
+and `exception_index_prefix`, plus an index override for tests. The production
+index is `mail_list`; changing the override orphans existing list documents.
+Do not change it in a deployment. Page defaults are `page_limit: 50` and
+`max_page_limit: 200`. `prune` defaults to true and can be disabled only in
+this JSON config. A successful page refresh prunes stale UIDVALIDITY documents
+for only that folder and only that list index.
+
+The list CSP is `default-src 'none'`; no HTML is served by the list endpoint.
 
 `GET /preview?folder=INBOX&uid=1[&full=1][&allow_remote=1]` returns a complete
 HTML document with escaped header values and a sanitized MIME body. It does

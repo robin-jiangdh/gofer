@@ -1,22 +1,161 @@
 package ingestpreview
 
 import (
+	"bufio"
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"golang.org/x/net/html"
 	"log"
 	"net/http"
+	"net/textproto"
 	"strconv"
 	"strings"
+	"sync"
 
+	"github.com/cristianadrielbraun/gofer/internal/mail/imap"
+	"github.com/cristianadrielbraun/gofer/internal/mail/ingestlist"
 	"github.com/cristianadrielbraun/gofer/internal/mail/message"
+	"golang.org/x/net/html"
 )
+
+type ListRefresher interface {
+	RefreshOne(context.Context, string, uint32, uint32, imap.HeaderRow)
+}
+
+// ListPageService refreshes one live mailbox page for the preview list endpoint.
+type ListPageService interface {
+	RefreshPage(context.Context, string, uint32, int) (ingestlist.ListResult, error)
+}
+
+var _ ListPageService = (*ingestlist.ListService)(nil)
+
+type listBinding struct {
+	refresher ListRefresher
+	list      ListPageService
+}
+
+var listBindings sync.Map
 
 // Register adds both endpoints to the caller's guarded main mux, including when disabled.
 func Register(mux *http.ServeMux, s *Service) {
 	mux.HandleFunc("GET /preview", s.handlePreview)
 	mux.HandleFunc("GET /preview/inline", s.handleInline)
+	mux.HandleFunc("GET /preview/list", s.handleList)
+}
+
+// BindList supplies the optional preview hook and the guarded list endpoint.
+func BindList(s *Service, refresher ListRefresher, list ListPageService) {
+	listBindings.Store(s, listBinding{refresher, list})
+}
+
+func previewWithList(s *Service, ctx context.Context, folder string, uid uint32, full bool) (Parsed, uint32, error) {
+	b, ok := listBindings.Load(s)
+	if !ok || b.(listBinding).refresher == nil || !s.Config.Enabled || s.Factory == nil {
+		return s.Preview(ctx, folder, uid, full)
+	}
+	var meta imap.BodyMetadata
+	requestService := *s
+	requestService.Factory = func(ctx context.Context) (FetchClient, error) {
+		client, err := s.Factory(ctx)
+		if err != nil || client == nil {
+			return client, err
+		}
+		return listCaptureClient{FetchClient: client, metadata: &meta}, nil
+	}
+	parsed, epoch, err := requestService.Preview(ctx, folder, uid, full)
+	if err == nil {
+		headers := message.ParseSyncHeaders(meta.Raw)
+		fields, _ := textproto.NewReader(bufio.NewReader(bytes.NewReader(meta.Raw))).ReadMIMEHeader()
+		b.(listBinding).refresher.RefreshOne(ctx, folder, uid, epoch, imap.HeaderRow{UID: uid, Headers: headers, InternalDate: meta.InternalDate, Size: meta.Size, DateHeader: fields.Get("Date")})
+	}
+	return parsed, epoch, err
+}
+
+type listCaptureClient struct {
+	FetchClient
+	metadata *imap.BodyMetadata
+}
+
+func (c listCaptureClient) FetchBodyMetadataWithValidity(ctx context.Context, folder string, uid, epoch uint32) (imap.BodyMetadata, error) {
+	meta, err := c.FetchClient.FetchBodyMetadataWithValidity(ctx, folder, uid, epoch)
+	if err == nil {
+		*c.metadata = meta
+	}
+	return meta, err
+}
+
+func (s *Service) handleList(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	if !s.Config.Enabled {
+		disabled(w)
+		return
+	}
+	folder := r.URL.Query().Get("folder")
+	if folder == "" {
+		http.Error(w, "invalid list parameters", 400)
+		return
+	}
+	if _, err := s.folder(folder); err != nil {
+		http.Error(w, "unknown folder", 404)
+		return
+	}
+	before := uint32(0)
+	if r.URL.Query().Has("before") {
+		v, e := strconv.ParseUint(r.URL.Query().Get("before"), 10, 32)
+		if e != nil || v == 0 {
+			http.Error(w, "invalid list parameters", 400)
+			return
+		}
+		before = uint32(v)
+	}
+	limit := s.Config.PageLimit
+	if r.URL.Query().Has("limit") {
+		v, e := strconv.Atoi(r.URL.Query().Get("limit"))
+		if e != nil || v < 1 {
+			http.Error(w, "invalid list parameters", 400)
+			return
+		}
+		limit = v
+		if limit > s.Config.MaxPageLimit {
+			limit = s.Config.MaxPageLimit
+		}
+	}
+	binding, ok := listBindings.Load(s)
+	if !ok || binding.(listBinding).list == nil {
+		http.Error(w, "list unavailable", 503)
+		return
+	}
+	result, err := binding.(listBinding).list.RefreshPage(r.Context(), folder, before, limit)
+	if err != nil {
+		switch {
+		case errors.Is(err, ingestlist.ErrValidityChanged):
+			http.Error(w, "mailbox changed; retry list", 409)
+		case errors.Is(err, ingestlist.ErrUnknownFolder):
+			http.Error(w, "unknown folder", 404)
+		case errors.Is(err, ErrDisabled):
+			disabled(w)
+		default:
+			if imap.IsTransientError(err) {
+				log.Printf("preview list temporary failure: %v", err)
+				http.Error(w, "list temporarily unavailable", 503)
+			} else {
+				log.Printf("preview list failure: %v", err)
+				http.Error(w, "list unavailable", 500)
+			}
+		}
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(struct {
+		Folder      string               `json:"folder"`
+		UIDValidity uint32               `json:"uidvalidity"`
+		ESStatus    string               `json:"es_status"`
+		Items       []ingestlist.ListDoc `json:"items"`
+	}{result.Folder, result.UIDValidity, result.ESStatus, result.Items})
 }
 func (s *Service) handlePreview(w http.ResponseWriter, r *http.Request) {
 	setPrivateHeaders(w)
@@ -30,7 +169,7 @@ func (s *Service) handlePreview(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid preview parameters", 400)
 		return
 	}
-	p, _, err := s.Preview(r.Context(), folder, uid, r.URL.Query().Get("full") == "1")
+	p, _, err := previewWithList(s, r.Context(), folder, uid, r.URL.Query().Get("full") == "1")
 	if err != nil {
 		writeError(w, err)
 		return

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -22,11 +23,24 @@ type Config struct {
 	CacheBytes        int64         `json:"cache_bytes"`
 	DefaultLimitBytes int64         `json:"default_limit_bytes"`
 	FullLimitBytes    int64         `json:"full_limit_bytes"`
+	ES                ESConfig      `json:"es"`
+	PageLimit         int           `json:"page_limit"`
+	MaxPageLimit      int           `json:"max_page_limit"`
+	Prune             bool          `json:"prune"`
+}
+
+// ESConfig controls the optional write-through list copy.
+type ESConfig struct {
+	Enabled              bool     `json:"enabled"`
+	Addresses            []string `json:"addresses"`
+	Timeout              string   `json:"timeout"`
+	ExceptionIndexPrefix string   `json:"exception_index_prefix"`
+	Index                string   `json:"index"`
 }
 
 // DefaultConfig returns disabled preview with the documented resource limits.
 func DefaultConfig() Config {
-	return Config{MaxConcurrent: 4, CacheTTL: 5 * time.Minute, CacheTTLText: "5m", CacheBytes: 64 << 20, DefaultLimitBytes: 25 << 20, FullLimitBytes: hardLimit}
+	return Config{MaxConcurrent: 4, CacheTTL: 5 * time.Minute, CacheTTLText: "5m", CacheBytes: 64 << 20, DefaultLimitBytes: 25 << 20, FullLimitBytes: hardLimit, PageLimit: 50, MaxPageLimit: 200, Prune: true, ES: ESConfig{Index: "mail_list", Timeout: "10s", ExceptionIndexPrefix: "mail_archive_exception_record_"}}
 }
 
 // LoadConfig reads exactly one strict JSON object; an empty path disables preview.
@@ -63,6 +77,27 @@ func LoadConfig(path string) (Config, error) {
 
 // Validate rejects unusable limits without performing I/O.
 func (c Config) Validate() error {
+	if c.PageLimit < 1 || c.PageLimit > 200 || c.MaxPageLimit < c.PageLimit || c.MaxPageLimit > 200 {
+		return fmt.Errorf("preview page limits must be between 1 and 200")
+	}
+	if c.ES.Index == "" {
+		return fmt.Errorf("preview ES index must not be empty")
+	}
+	if c.ES.Enabled && len(c.ES.Addresses) == 0 {
+		return fmt.Errorf("preview ES addresses are required when enabled")
+	}
+	for _, address := range c.ES.Addresses {
+		u, err := url.Parse(address)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+			return fmt.Errorf("preview ES address must be an HTTP(S) URL without credentials")
+		}
+	}
+	if c.ES.Timeout == "" {
+		return fmt.Errorf("preview ES timeout is required")
+	}
+	if _, err := time.ParseDuration(c.ES.Timeout); err != nil {
+		return fmt.Errorf("invalid preview ES timeout")
+	}
 	if c.MaxConcurrent < 1 || c.MaxConcurrent > 128 {
 		return fmt.Errorf("preview max_concurrent must be between 1 and 128")
 	}

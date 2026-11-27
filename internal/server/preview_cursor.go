@@ -7,9 +7,13 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	"github.com/cristianadrielbraun/gofer/internal/config"
 	"github.com/cristianadrielbraun/gofer/internal/mail/imap"
+	"github.com/cristianadrielbraun/gofer/internal/mail/ingestchain"
+	"github.com/cristianadrielbraun/gofer/internal/mail/ingestes"
+	"github.com/cristianadrielbraun/gofer/internal/mail/ingestlist"
 	"github.com/cristianadrielbraun/gofer/internal/mail/ingestops"
 	"github.com/cristianadrielbraun/gofer/internal/mail/ingestpreview"
 	"github.com/cristianadrielbraun/gofer/internal/storage"
@@ -27,6 +31,13 @@ func (r previewCursorReader) LoadEpoch(ctx context.Context, account, folder stri
 		return ingestpreview.CursorEpoch{}, fmt.Errorf("read preview cursor epoch: %w", err)
 	}
 	return ingestpreview.CursorEpoch{UIDValidity: validity, Exists: true}, nil
+}
+
+type listCursorReader struct{ previewCursorReader }
+
+func (r listCursorReader) LoadEpoch(ctx context.Context, account, folder string) (ingestlist.CursorEpoch, error) {
+	e, err := r.previewCursorReader.LoadEpoch(ctx, account, folder)
+	return ingestlist.CursorEpoch{UIDValidity: e.UIDValidity, Exists: e.Exists}, err
 }
 
 // previewClient keeps preview's short-session API separate from pooled clients.
@@ -76,5 +87,30 @@ func sharedPreview(db *storage.DB, accounts *config.AccountStore, accountID stri
 			}
 			return previewClient{Client: client}, nil
 		}, previewCursorReader{DB: db})
+	list := &ingestlist.ListService{Enabled: previewConfig.Enabled, ESEnabled: previewConfig.ES.Enabled, AccountID: accountID, FolderIDs: previewFolderIDs, DefaultFolder: previewDefaultFolder, PageLimit: previewConfig.PageLimit, MaxPageLimit: previewConfig.MaxPageLimit, Cursors: listCursorReader{previewCursorReader{DB: db}}, Carrier: ingestchain.DefaultCarrierTable(), Index: previewConfig.ES.Index, Prune: previewConfig.Prune}
+	list.Factory = func(ctx context.Context) (ingestlist.HeaderRangeClient, error) {
+		account, err := accounts.GetConfig(ctx, accountID)
+		if err != nil {
+			return nil, errors.New("preview account configuration unavailable")
+		}
+		password, err := accounts.DecryptPassword(ctx, accountID)
+		if err != nil || password == "" {
+			return nil, errors.New("preview runtime credential unavailable")
+		}
+		client, err := imap.NewContextClient(ctx, account, password)
+		if err != nil {
+			return nil, err
+		}
+		return previewClient{Client: client}, nil
+	}
+	if previewConfig.ES.Enabled {
+		timeout, _ := time.ParseDuration(previewConfig.ES.Timeout)
+		list.ES = ingestes.NewHTTPClient(previewConfig.ES.Addresses, timeout, previewConfig.ES.ExceptionIndexPrefix)
+	}
+	var hook ingestpreview.ListRefresher
+	if previewConfig.Enabled && previewConfig.ES.Enabled {
+		hook = list
+	}
+	ingestpreview.BindList(previewService, hook, list)
 	return previewService
 }

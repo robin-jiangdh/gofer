@@ -52,6 +52,7 @@ type Store interface {
 	DocStore
 	EventStore
 	Ping(context.Context) error
+	DeleteStaleListDocs(context.Context, string, string, uint32) (int64, error)
 }
 
 func exception(ev *Event, err error, now time.Time) map[string]any {

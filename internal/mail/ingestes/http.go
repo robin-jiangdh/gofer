@@ -143,3 +143,22 @@ func (c *HTTPClient) CountPending(ctx context.Context, mailbox string) (int, err
 	}
 	return *response.Hits.Total.Value, nil
 }
+
+// DeleteStaleListDocs removes only list documents for folder whose epoch differs.
+func (c *HTTPClient) DeleteStaleListDocs(ctx context.Context, index, folder string, epoch uint32) (int64, error) {
+	query := map[string]any{"query": map[string]any{"bool": map[string]any{"filter": []any{map[string]any{"term": map[string]string{"folder": folder}}}, "must_not": []any{map[string]any{"term": map[string]uint32{"uidvalidity": epoch}}}}}}
+	b, _, err := c.request(ctx, http.MethodPost, "/"+url.PathEscape(index)+"/_delete_by_query", query, false)
+	if err != nil {
+		return 0, err
+	}
+	var response struct {
+		Deleted *int64 `json:"deleted"`
+	}
+	if err := json.Unmarshal(b, &response); err != nil {
+		return 0, fmt.Errorf("decode ES prune response: %w", err)
+	}
+	if response.Deleted == nil || *response.Deleted < 0 {
+		return 0, fmt.Errorf("ES prune response has no valid deleted count")
+	}
+	return *response.Deleted, nil
+}

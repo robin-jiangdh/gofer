@@ -104,6 +104,33 @@ func (m *MemoryStore) CountPending(ctx context.Context, mailbox string) (int, er
 	return n, nil
 }
 
+// DeleteStaleListDocs removes stale epochs for one folder in one list index.
+func (m *MemoryStore) DeleteStaleListDocs(ctx context.Context, index, folder string, epoch uint32) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var deleted int64
+	for key, raw := range m.docs {
+		if key[0] != index {
+			continue
+		}
+		var doc struct {
+			Folder      string `json:"folder"`
+			UIDValidity uint32 `json:"uidvalidity"`
+		}
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			continue
+		}
+		if doc.Folder == folder && doc.UIDValidity != epoch {
+			delete(m.docs, key)
+			deleted++
+		}
+	}
+	return deleted, nil
+}
+
 // Events returns detached event copies for inspection.
 func (m *MemoryStore) Events() []*Event {
 	m.mu.Lock()

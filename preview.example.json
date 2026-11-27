@@ -5,5 +5,15 @@
   "cache_ttl": "5m",
   "cache_bytes": 67108864,
   "default_limit_bytes": 26214400,
-  "full_limit_bytes": 67108864
+  "full_limit_bytes": 67108864,
+  "es": {
+    "enabled": false,
+    "addresses": ["http://localhost:9200"],
+    "timeout": "10s",
+    "exception_index_prefix": "mail_archive_exception_record_",
+    "index": "mail_list"
+  },
+  "page_limit": 50,
+  "max_page_limit": 200,
+  "prune": true
 }

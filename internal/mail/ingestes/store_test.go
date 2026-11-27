@@ -126,3 +126,55 @@ func TestMemoryStoreIdempotenceIsolationAndCount(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDeleteStaleListDocsIsScopedToIndexAndFolder(t *testing.T) {
+	m := NewMemoryStore()
+	ctx := context.Background()
+	for _, v := range []struct {
+		index, id, folder string
+		epoch             uint32
+	}{{"mail_list", "old", "INBOX", 7}, {"mail_list", "current", "INBOX", 9}, {"mail_list", "other-folder", "Sent", 7}, {"archive", "other-index", "INBOX", 7}} {
+		if err := m.IndexDoc(ctx, v.index, v.id, map[string]any{"folder": v.folder, "uidvalidity": v.epoch}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deleted, err := m.DeleteStaleListDocs(ctx, "mail_list", "INBOX", 9)
+	if err != nil || deleted != 1 {
+		t.Fatalf("deleted=%d err=%v", deleted, err)
+	}
+	if _, ok, _ := m.GetDoc(ctx, "mail_list", "old"); ok {
+		t.Fatal("stale row remains")
+	}
+	for _, v := range [][2]string{{"mail_list", "current"}, {"mail_list", "other-folder"}, {"archive", "other-index"}} {
+		if _, ok, _ := m.GetDoc(ctx, v[0], v[1]); !ok {
+			t.Fatalf("unrelated document %v deleted", v)
+		}
+	}
+}
+
+func TestHTTPDeleteStaleListDocsQueryAndErrors(t *testing.T) {
+	c := NewHTTPClient([]string{"http://es.invalid"}, 0, "")
+	code := 200
+	var gotPath, gotMethod string
+	var query map[string]any
+	c.HTTP.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		gotPath, gotMethod = r.URL.EscapedPath(), r.Method
+		_ = json.NewDecoder(r.Body).Decode(&query)
+		rec := httptest.NewRecorder()
+		rec.WriteHeader(code)
+		rec.WriteString(`{"deleted":3}`)
+		return rec.Result(), nil
+	})
+	n, err := c.DeleteStaleListDocs(t.Context(), "mail_list", "INBOX", 12)
+	if err != nil || n != 3 || gotPath != "/mail_list/_delete_by_query" || gotMethod != "POST" {
+		t.Fatalf("deleted=%d %s %s err=%v", n, gotMethod, gotPath, err)
+	}
+	b, ok := query["query"].(map[string]any)["bool"].(map[string]any)
+	if !ok || b["filter"] == nil || b["must_not"] == nil {
+		t.Fatalf("query=%v", query)
+	}
+	code = 500
+	if _, err := c.DeleteStaleListDocs(t.Context(), "mail_list", "INBOX", 12); err == nil {
+		t.Fatal("non-2xx prune succeeded")
+	}
+}
