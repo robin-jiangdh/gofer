@@ -1,0 +1,13 @@
+From: unknown-sender@example.org
+To: op@cityocean.com
+Subject: Hello, no QQ header here
+Message-ID: <plain-001@example.org>
+Date: Wed, 12 Nov 2026 09:02:11 +0800
+MIME-Version: 1.0
+Content-Type: text/plain; charset="UTF-8"
+Content-Transfer-Encoding: 7bit
+
+This message has no X-QQ-Mid header and an unknown sender.
+The Go ingest must NOT skip it: id falls back to
+sha256(message_id|uidvalidity|uid), carrier is NONE, event still pending.
+Reference: CO20261112002 appears in the body.

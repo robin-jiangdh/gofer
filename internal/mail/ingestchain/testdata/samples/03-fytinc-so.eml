@@ -1,0 +1,23 @@
+From: danny.fytinc@gmail.com
+To: op@cityocean.com
+Cc: bookings@cityocean.com
+Subject: SO confirmation CO20261112003 - FYTINC
+Message-ID: <fyt-20261112003@gmail.com>
+X-QQ-Mid: mm-gap-20261112003-fyt
+Date: Wed, 12 Nov 2026 10:44:02 +0800
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="BOUNDARY-FYT-003"
+
+--BOUNDARY-FYT-003
+Content-Type: text/html; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><p>Booking confirmed for <b>CO20261112003</b>.</p>
+<p>Carrier: FYTINC, service: FYT-01.</p></body></html>
+--BOUNDARY-FYT-003
+Content-Type: text/csv; name="Container List.CSV"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Container List.CSV"
+
+Q09UQUlORVJfTk8sU0VaRSxUWVBFCkZDWFgxMjM0NTY3ODksNDAsR1AK
+--BOUNDARY-FYT-003--
