@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "folders": [],
+  "max_concurrent": 4,
+  "cache_ttl": "5m",
+  "cache_bytes": 67108864,
+  "default_limit_bytes": 26214400,
+  "full_limit_bytes": 67108864
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/cristianadrielbraun/gofer/internal/httpguard"
 	"github.com/cristianadrielbraun/gofer/internal/mail"
 	"github.com/cristianadrielbraun/gofer/internal/mail/ingestops"
+	"github.com/cristianadrielbraun/gofer/internal/mail/ingestpreview"
 	"github.com/cristianadrielbraun/gofer/internal/mailauth"
 	"github.com/cristianadrielbraun/gofer/internal/notifications"
 	"github.com/cristianadrielbraun/gofer/internal/runtimeguard"
@@ -194,6 +195,7 @@ func RunShared(rootCtx context.Context) error {
 	h.StartMailTransfers(ctx)
 	h.RegisterRoutes(mux)
 	registerIngestOperations(mux, ingestHandler)
+	ingestpreview.Register(mux, sharedPreview(db, accountStore, accountID))
 	if httpConfig.OutlookWebhooks {
 		mux.Handle("POST "+httpguard.OutlookWebhookPath, mail.OutlookWebhookHandler(syncer))
 	}
