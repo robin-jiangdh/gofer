@@ -12,6 +12,7 @@ import (
 
 	"github.com/cristianadrielbraun/gofer/internal/mail/imap"
 	"github.com/cristianadrielbraun/gofer/internal/mail/ingest"
+	"github.com/cristianadrielbraun/gofer/internal/mail/ingestes"
 	readermessage "github.com/cristianadrielbraun/gofer/internal/mail/message"
 	"github.com/cristianadrielbraun/gofer/internal/storage"
 )
@@ -19,12 +20,17 @@ import (
 // BodyFetcher retrieves the complete message without setting Seen.
 type BodyFetcher interface {
 	FetchBodyWithValidity(context.Context, string, uint32, uint32) ([]byte, error)
+	FetchBodyMetadataWithValidity(context.Context, string, uint32, uint32) (imap.BodyMetadata, error)
 }
 
 type clientBodyFetcher struct{ client *imap.Client }
 
 func (f clientBodyFetcher) FetchBodyWithValidity(ctx context.Context, folder string, uid, validity uint32) ([]byte, error) {
 	return f.client.FetchBodyWithValidity(ctx, folder, uid, validity)
+}
+
+func (f clientBodyFetcher) FetchBodyMetadataWithValidity(ctx context.Context, folder string, uid, validity uint32) (imap.BodyMetadata, error) {
+	return f.client.FetchBodyMetadataWithValidity(ctx, folder, uid, validity)
 }
 
 // ValidityProvider reads the current mailbox epoch associated with a message.
@@ -40,6 +46,11 @@ type Dependencies struct {
 	Objects    ObjectStore
 	Carriers   *CarrierTable
 	Now        func() time.Time
+	// ES is optional. A nil store disables all ES work.
+	// EventMailbox is the logical mailbox name; Config.Mailbox remains email_user.
+	EventMailbox string
+	ES           ingestes.Store
+	Metrics      interface{ Inc(string) }
 }
 
 // ChainSink fetches, parses, and durably mirrors one header-only delivery.
@@ -92,6 +103,11 @@ func (s *ChainSink) Sink(ctx context.Context, m storage.SyncMessage) error {
 // subject hash, without changing the persisted subject document format.
 func (s *ChainSink) Process(ctx context.Context, m storage.SyncMessage) (result *ShadowResult, retErr error) {
 	defer func() {
+		if retErr != nil {
+			s.count("pipeline_failed_total")
+		}
+	}()
+	defer func() {
 		if v := recover(); v != nil {
 			retErr = fmt.Errorf("archive message panic: %v", v)
 		}
@@ -106,10 +122,16 @@ func (s *ChainSink) Process(ctx context.Context, m storage.SyncMessage) (result 
 	if validity == 0 {
 		return nil, errors.New("mailbox UIDVALIDITY is zero")
 	}
-	raw, err := s.deps.Fetcher.FetchBodyWithValidity(ctx, s.deps.RemoteName, m.RemoteUID, validity)
+	metadata, err := s.deps.Fetcher.FetchBodyMetadataWithValidity(ctx, s.deps.RemoteName, m.RemoteUID, validity)
+	if err == nil && metadata.InternalDate.IsZero() {
+		err = errors.New("missing INTERNALDATE")
+	}
 	if err != nil {
+		s.count("fetch_failed_total")
 		return nil, fmt.Errorf("fetch UID %d body: %w", m.RemoteUID, err)
 	}
+	s.count("fetched_total")
+	raw := metadata.Raw
 	p := parseArchive(raw)
 	// Stage 2 owns identity, including the Message-ID representation used by
 	// its fallback. Do not rederive a different identity from full MIME bytes.
@@ -130,6 +152,9 @@ func (s *ChainSink) Process(ctx context.Context, m storage.SyncMessage) (result 
 		return nil, err
 	}
 	carrier, found := s.deps.Carriers.Decide(p.headers.FromEmail)
+	if carrier == "NONE" {
+		s.count("carrier_none_total")
+	}
 	// Reference pipeline/pipeline.go:208 uses ParsedMessage.From, the full
 	// lower-cased address (mail/message.go:37 and mail/parse.go:76–83).
 	if !found {
@@ -174,6 +199,10 @@ func (s *ChainSink) Process(ctx context.Context, m storage.SyncMessage) (result 
 			return nil, fmt.Errorf("mirror %s: %w", name, err)
 		}
 	}
+	if err := s.index(ctx, doc, metadata, m, validity, date); err != nil {
+		return nil, err
+	}
+
 	return &ShadowResult{UID: m.RemoteUID, QQID: qqid, ContentHash: hashBytes(raw), SubjectHash: subjectHash, Carrier: carrier, Dir: dir}, nil
 }
 
@@ -202,5 +231,11 @@ func CursorValidity(cursors ingest.CursorStore) ValidityProvider {
 		}
 		c, err := cursors.Load(ctx, m.AccountID, m.FolderID)
 		return c.UIDValidity, err
+	}
+}
+
+func (s *ChainSink) count(name string) {
+	if s.deps.Metrics != nil {
+		s.deps.Metrics.Inc(name)
 	}
 }

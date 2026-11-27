@@ -1,0 +1,28 @@
+{
+  "enabled": false,
+  "mailbox": "alex",
+  "folder_id": "configured-reader-folder-id",
+  "folder": "INBOX",
+  "poll_interval": "5m",
+  "heartbeat_interval": "30s",
+  "sink": {
+    "disk_root": "data/ingest/archive",
+    "oss_mirror_root": "data/ingest/mirror",
+    "index_prefix": "mailparsing_",
+    "mailbox": "alex@example.com",
+    "apollo": {"mail_datasource_mapping": [], "email_domain": []}
+  },
+  "es": {
+    "enabled": false,
+    "addresses": ["http://localhost:9200"],
+    "timeout": "10s",
+    "exception_index_prefix": "mail_archive_exception_record_"
+  },
+  "redis": {"enabled": false, "addr": "localhost:6379", "timeout": "5s"},
+  "apollo": {
+    "enabled": false,
+    "base_url": "",
+    "namespace": "application",
+    "token_env": "GOFER_INGEST_APOLLO_TOKEN"
+  }
+}

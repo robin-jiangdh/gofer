@@ -10,6 +10,7 @@ import (
 	"github.com/cristianadrielbraun/gofer/internal/handler"
 	"github.com/cristianadrielbraun/gofer/internal/httpguard"
 	"github.com/cristianadrielbraun/gofer/internal/mail"
+	"github.com/cristianadrielbraun/gofer/internal/mail/ingestops"
 	"github.com/cristianadrielbraun/gofer/internal/mailauth"
 	"github.com/cristianadrielbraun/gofer/internal/notifications"
 	"github.com/cristianadrielbraun/gofer/internal/runtimeguard"
@@ -153,6 +154,9 @@ func RunShared(rootCtx context.Context) error {
 	notificationService.Start(ctx)
 	log.Printf("boot: notification worker started")
 
+	ingestHTTP, stopIngest := startSharedIngest(ctx, db, accountStore, accountID, syncer.Events())
+	defer stopIngest()
+	ingestHandler := ingestHTTP.Handler()
 	mux := http.NewServeMux()
 	h := handler.New(db, accountStore, syncer, blobStore, authManager, vapidPublicKey, mailCredentials)
 	syncer.OnOutlookServiceChange(h.OutlookServiceChanged)
@@ -189,6 +193,7 @@ func RunShared(rootCtx context.Context) error {
 	h.StartMailImports(ctx)
 	h.StartMailTransfers(ctx)
 	h.RegisterRoutes(mux)
+	registerIngestOperations(mux, ingestHandler)
 	if httpConfig.OutlookWebhooks {
 		mux.Handle("POST "+httpguard.OutlookWebhookPath, mail.OutlookWebhookHandler(syncer))
 	}
@@ -205,6 +210,8 @@ func RunShared(rootCtx context.Context) error {
 	handler = withHealth(handler, func(ctx context.Context) error {
 		return db.Read().PingContext(ctx)
 	})
+
+	handler = ingestops.ProbeBypass(handler, ingestHandler)
 
 	fmt.Printf("Gofer running on %s\n", httpConfig.BaseURL)
 	fmt.Printf("listening on %s\n", httpConfig.ListenAddr)

@@ -1,7 +1,6 @@
 // Package ingestchain archives header-only ingest deliveries without touching
 // reader BlobStore, reader state, flags, ES, HTTP or Redis. The caller supplies
-// an already connected body client distinct from the header source client:
-// SyncFolderIncremental holds its mutex until its sink callbacks return.
+// an already connected body client shared through a deferred header callback adapter.
 // The sink reads the driver's independent ingest cursor to obtain UIDVALIDITY;
 // the driver initializes that epoch before dispatch. It never saves a cursor.
 //

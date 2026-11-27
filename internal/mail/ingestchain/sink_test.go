@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cristianadrielbraun/gofer/internal/mail/imap"
 	"github.com/cristianadrielbraun/gofer/internal/mail/ingest"
 	"github.com/cristianadrielbraun/gofer/internal/storage"
 )
@@ -24,6 +25,11 @@ type fetchFunc func(context.Context, string, uint32, uint32) ([]byte, error)
 
 func (f fetchFunc) FetchBodyWithValidity(ctx context.Context, folder string, uid, validity uint32) ([]byte, error) {
 	return f(ctx, folder, uid, validity)
+}
+
+func (f fetchFunc) FetchBodyMetadataWithValidity(ctx context.Context, folder string, uid, validity uint32) (imap.BodyMetadata, error) {
+	raw, err := f(ctx, folder, uid, validity)
+	return imap.BodyMetadata{Raw: raw, InternalDate: fixedTime, Size: int64(len(raw))}, err
 }
 
 var fixedTime = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
