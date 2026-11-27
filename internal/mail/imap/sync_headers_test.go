@@ -27,7 +27,7 @@ const quotedHeaderMessage = "Date: Fri, 2 Oct 2026 12:30:00 +0000\r\n" +
 // serveUnescapedEnvelope plays a server that writes header text into ENVELOPE
 // between quotes without escaping the quotes inside it, as some servers do.
 // Asked for header lines instead, it sends them as a literal.
-func serveUnescapedEnvelope(conn net.Conn) {
+func serveUnescapedEnvelope(conn net.Conn, uidValidity uint32, headers []string) {
 	defer conn.Close()
 	writer := bufio.NewWriter(conn)
 	fmt.Fprint(writer, "* PREAUTH [CAPABILITY IMAP4rev1] ready\r\n")
@@ -45,13 +45,20 @@ func serveUnescapedEnvelope(conn net.Conn) {
 		tag, upper := parts[0], strings.ToUpper(line)
 		switch {
 		case strings.Contains(upper, " SELECT "):
-			fmt.Fprintf(writer, "* 1 EXISTS\r\n* OK [UIDVALIDITY 7] valid\r\n* OK [UIDNEXT 6] next\r\n%s OK [READ-WRITE] selected\r\n", tag)
+			fmt.Fprintf(writer, "* %d EXISTS\r\n* OK [UIDVALIDITY %d] valid\r\n* OK [UIDNEXT %d] next\r\n%s OK [READ-WRITE] selected\r\n", len(headers), uidValidity, 5+len(headers), tag)
 		case strings.Contains(upper, " UID SEARCH"):
-			fmt.Fprintf(writer, "* SEARCH 5\r\n%s OK search\r\n", tag)
+			fmt.Fprint(writer, "* SEARCH")
+			for n := range headers {
+				fmt.Fprintf(writer, " %d", 5+n)
+			}
+			fmt.Fprintf(writer, "\r\n%s OK search\r\n", tag)
 		case strings.Contains(upper, " UID FETCH ") && strings.Contains(upper, "ENVELOPE"):
 			fmt.Fprintf(writer, "* 1 FETCH (UID 5 ENVELOPE (\"Fri, 2 Oct 2026 12:30:00 +0000\" \"Lunch \"on\" Friday?\" ((\"Alex \"Al\" Doe\" NIL \"alex\" \"example.com\")) NIL NIL ((\"Sam Lee\" NIL \"sam\" \"example.com\")) NIL NIL \"<plans@example.com>\" \"<lunch-friday@example.com>\"))\r\n%s OK fetch\r\n", tag)
 		case strings.Contains(upper, " UID FETCH ") && strings.Contains(upper, "HEADER.FIELDS"):
-			fmt.Fprintf(writer, "* 1 FETCH (UID 5 FLAGS (\\Seen) BODY[HEADER.FIELDS (Subject)] {%d}\r\n%s)\r\n%s OK fetch\r\n", len(quotedHeaderMessage), quotedHeaderMessage, tag)
+			for n, raw := range headers {
+				fmt.Fprintf(writer, "* %d FETCH (UID %d FLAGS (\\Seen) BODY[HEADER.FIELDS (Subject)] {%d}\r\n%s)\r\n", n+1, n+5, len(raw), raw)
+			}
+			fmt.Fprintf(writer, "%s OK fetch\r\n", tag)
 		case strings.Contains(upper, " LOGOUT"):
 			fmt.Fprintf(writer, "* BYE closing\r\n%s OK logout\r\n", tag)
 			writer.Flush()
@@ -63,11 +70,16 @@ func serveUnescapedEnvelope(conn net.Conn) {
 	}
 }
 
-func newUnescapedEnvelopeClient(t *testing.T) *Client {
+func newUnescapedEnvelopeClient(t *testing.T, headers ...string) *Client {
 	t.Helper()
 	clientConn, serverConn := net.Pipe()
 	t.Cleanup(func() { _ = serverConn.Close() })
-	go serveUnescapedEnvelope(serverConn)
+	uidValidity := uint32(1666149986)
+	if len(headers) == 0 {
+		headers = []string{quotedHeaderMessage}
+		uidValidity = 7
+	}
+	go serveUnescapedEnvelope(serverConn, uidValidity, headers)
 	raw := imapclient.New(clientConn, nil)
 	if err := raw.WaitGreeting(); err != nil {
 		t.Fatalf("WaitGreeting() error = %v", err)
@@ -129,4 +141,67 @@ func TestSyncFolderIncrementalReadsHeadersAServerBreaksInEnvelope(t *testing.T) 
 		t.Fatalf("SyncFolderIncremental() error = %v", err)
 	}
 	checkQuotedHeaderMessage(t, synced)
+}
+
+func TestSyncFetchOptionsRequestQQMidAsPeekWithoutEnvelope(t *testing.T) {
+	options := syncFetchOptions()
+	if options.Envelope {
+		t.Fatal("sync fetch requests ENVELOPE")
+	}
+	if len(options.BodySection) != 1 {
+		t.Fatalf("body sections = %d, want one header section", len(options.BodySection))
+	}
+	section := options.BodySection[0]
+	if !section.Peek {
+		t.Fatal("sync header fetch does not use PEEK")
+	}
+	for _, field := range section.HeaderFields {
+		if field == "X-QQ-Mid" {
+			return
+		}
+	}
+	t.Fatal("sync fetch does not request X-QQ-Mid")
+}
+
+func TestSyncPathsThreadQQMidAndDurableID(t *testing.T) {
+	for _, incremental := range []bool{false, true} {
+		name := "full"
+		if incremental {
+			name = "incremental"
+		}
+		t.Run(name, func(t *testing.T) {
+			client := newUnescapedEnvelopeClient(t,
+				"Message-ID: <qq@example.com>\r\nX-QQ-Mid:  qq-mid-123  \r\nSubject: QQ\r\n\r\n",
+				"Subject: no id\r\n\r\n",
+			)
+			var got []storage.SyncMessage
+			var result *SyncResult
+			var err error
+			collect := func(messages []storage.SyncMessage) error {
+				got = append(got, messages...)
+				return nil
+			}
+			if incremental {
+				result, err = client.SyncFolderIncremental(context.Background(), "inbox", "INBOX", 4, 1666149986, collect)
+			} else {
+				result, err = client.SyncFolder(context.Background(), "inbox", "INBOX", FolderSyncOptions{ChunkSize: 10}, collect)
+			}
+			if err != nil {
+				t.Fatalf("sync error = %v", err)
+			}
+			if result.UIDValidity != 1666149986 || len(got) != 2 {
+				t.Fatalf("result = %+v, messages = %d", result, len(got))
+			}
+			if got[0].QQMid != "qq-mid-123" || got[0].DurableID != "qq-mid-123" {
+				t.Errorf("X-QQ-Mid message QQMid=%q DurableID=%q", got[0].QQMid, got[0].DurableID)
+			}
+			if got[1].QQMid != "" || got[1].MessageID != "<inbox-6@sync.gofer>" {
+				t.Errorf("fallback finalized QQMid=%q MessageID=%q", got[1].QQMid, got[1].MessageID)
+			}
+			want := "548df26f44add7cb894519f4dbdd4cb0"
+			if got[1].DurableID != want || got[1].MessageID == want {
+				t.Errorf("fallback DurableID=%q, want %q; finalized MessageID=%q", got[1].DurableID, want, got[1].MessageID)
+			}
+		})
+	}
 }

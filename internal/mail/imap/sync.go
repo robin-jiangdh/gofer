@@ -84,7 +84,7 @@ func syncFetchOptions() *imap.FetchOptions {
 			Specifier: imap.PartSpecifierHeader,
 			HeaderFields: []string{
 				"Date", "Subject", "From", "To", "Cc", "Bcc",
-				"Message-ID", "In-Reply-To", "References", "List-Id",
+				"Message-ID", "In-Reply-To", "References", "List-Id", "X-QQ-Mid",
 			},
 			Peek: true,
 		}},
@@ -97,6 +97,7 @@ func applySyncHeaders(syncMsg *storage.SyncMessage, dates *messageDateCandidates
 	headers := message.ParseSyncHeaders(raw)
 	syncMsg.Subject = headers.Subject
 	syncMsg.MessageID = headers.MessageID
+	syncMsg.QQMid = headers.QQMid
 	syncMsg.InReplyTo = headers.InReplyTo
 	syncMsg.References = headers.References
 	syncMsg.ListID = headers.ListID
@@ -220,6 +221,7 @@ func (c *Client) SyncFolder(ctx context.Context, folderID, remoteName string, op
 				}
 			}
 
+			syncMsg.DurableID = message.QQEmailID(syncMsg.QQMid, syncMsg.MessageID, result.UIDValidity, syncMsg.RemoteUID)
 			finalizeSyncMessage(&syncMsg, folderID, dates, time.Now().UTC())
 
 			allMsgs = append(allMsgs, syncMsg)
@@ -352,6 +354,7 @@ func (c *Client) SyncFolderIncremental(ctx context.Context, folderID, remoteName
 			}
 		}
 
+		syncMsg.DurableID = message.QQEmailID(syncMsg.QQMid, syncMsg.MessageID, result.UIDValidity, syncMsg.RemoteUID)
 		finalizeSyncMessage(&syncMsg, folderID, dates, time.Now().UTC())
 
 		msgs = append(msgs, syncMsg)

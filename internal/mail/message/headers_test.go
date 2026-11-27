@@ -39,6 +39,22 @@ func TestParseSyncHeadersReadsEveryField(t *testing.T) {
 	checkRecipients(t, "Bcc", got.BCC, []Recipient{{"", "boss@example.com"}})
 }
 
+func TestParseSyncHeadersTrimsQQMidAndIgnoresHeaderNameCase(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		raw  string
+	}{
+		{"canonical", "X-QQ-Mid:  qq-mid-123  \r\n\r\n"},
+		{"uppercase", "X-QQ-MID:  qq-mid-123  \r\n\r\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ParseSyncHeaders([]byte(tc.raw)).QQMid; got != "qq-mid-123" {
+				t.Fatalf("QQMid = %q, want trimmed value", got)
+			}
+		})
+	}
+}
+
 // One broken entry doesn't cost the rest of its list.
 func TestParseSyncHeadersKeepsTheGoodAddressesOfABrokenList(t *testing.T) {
 	cases := []struct {
