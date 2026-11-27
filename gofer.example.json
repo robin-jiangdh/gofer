@@ -1,0 +1,16 @@
+{
+  "imap": {
+    "host": "imap.example.com",
+    "port": 993,
+    "tls_mode": "tls",
+    "username": "alex@example.com",
+    "email": "alex@example.com",
+    "display_name": "Alex"
+  },
+  "smtp": {
+    "host": "smtp.example.com",
+    "port": 465,
+    "tls_mode": "tls",
+    "username": "alex@example.com"
+  }
+}

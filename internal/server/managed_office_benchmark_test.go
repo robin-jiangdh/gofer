@@ -621,6 +621,18 @@ func runOfficeWorkload(t *testing.T, layout, path string, dataset *officeDataset
 	}
 	cmd := exec.Command(executable, "-test.run=^TestManagedOfficeBenchmarkProcess$", "-test.timeout=30m")
 	overrides := map[string]string{"GOFER_OFFICE_CHILD": layout, "GOFER_DB_PATH": path, "GOFER_ADDR": address, "GOFER_BASE_URL": base}
+	if layout == "shared" {
+		configPath := filepath.Join(t.TempDir(), "gofer.json")
+		configData := []byte(`{
+  "imap": {"host":"imap.example.com", "port":993, "tls_mode":"tls", "username":"alex@example.com", "email":"alex@example.com"},
+  "smtp": {"host":"smtp.example.com", "port":465, "tls_mode":"tls", "username":"alex@example.com"}
+}`)
+		if err := os.WriteFile(configPath, configData, 0600); err != nil {
+			t.Fatal(err)
+		}
+		overrides["GOFER_CONFIG"] = configPath
+		overrides["GOFER_IMAP_PASSWORD"] = "invented-mailbox-secret-615"
+	}
 	// Freeze the cache limit from the workload specification, including the
 	// default, rather than inheriting an operator setting from the parent.
 	overrides["GOFER_USER_DB_MAX_OPEN"] = ""

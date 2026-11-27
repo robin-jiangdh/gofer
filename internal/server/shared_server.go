@@ -1,10 +1,8 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"github.com/cristianadrielbraun/gofer/internal/auth"
@@ -23,7 +21,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 )
@@ -36,7 +33,7 @@ func ConfiguredDatabasePath() string {
 	return "data/gofer.db"
 }
 
-// RunShared runs the open and personal modes on the single shared database
+// RunShared runs the configured single account on the single shared database
 // until rootCtx is canceled, then drains requests and closes storage.
 func RunShared(rootCtx context.Context) error {
 	log.Printf("boot: loading configuration")
@@ -49,12 +46,9 @@ func RunShared(rootCtx context.Context) error {
 	if err != nil {
 		log.Fatalf("invalid HTTP configuration: %v", err)
 	}
-	authConfig := auth.LoadConfig(httpConfig.BaseURL)
-	if err := authConfig.ValidateMode(); err != nil {
-		log.Fatalf("invalid authentication configuration: %v", err)
-	}
+	// Startup forces open mode; see docs/single-account.md#retained-but-unreachable-code.
+	authConfig := &auth.Config{Mode: auth.ModeOpen}
 	authConfig.SecureCookies = httpConfig.SecureCookies()
-	mailboxOAuthConfig := mailauth.LoadConfig(httpConfig.BaseURL, authConfig.Enabled)
 	if err := httpConfig.ValidateExposure(authConfig.Enabled); err != nil {
 		log.Fatalf("unsafe HTTP configuration: %v", err)
 	}
@@ -106,10 +100,20 @@ func RunShared(rootCtx context.Context) error {
 	defer db.Close()
 	log.Printf("boot: database opened")
 
-	secretKey := loadOrGenerateSecretKey(filepath.Join(dataDir, "secret.key"))
-	log.Printf("boot: encryption key loaded")
+	configPath := "gofer.json"
+	if configured := os.Getenv("GOFER_CONFIG"); configured != "" {
+		configPath = configured
+	}
+	singleAccount, err := config.LoadSingleAccount(configPath)
+	if err != nil {
+		return err
+	}
+	var processKey [32]byte
+	if _, err := rand.Read(processKey[:]); err != nil {
+		return fmt.Errorf("generate process-local service key: %w", err)
+	}
 
-	accountStore, err := config.NewAccountStore(db, secretKey)
+	accountStore, err := config.NewAccountStore(db, processKey[:])
 	if err != nil {
 		log.Fatalf("failed to create account store: %v", err)
 	}
@@ -118,41 +122,26 @@ func RunShared(rootCtx context.Context) error {
 	blobStore := store.NewBlobStore(filepath.Join(dataDir, "accounts"))
 	log.Printf("boot: blob store initialized")
 
-	authManager := auth.NewManager(authConfig, db, auth.Dependencies{BucketHashKey: secretKey})
-	if err := authManager.ValidateRuntimeMode(context.Background()); err != nil {
-		log.Fatalf("incompatible authentication mode: %v", err)
-	}
-	log.Printf("boot: authentication mode=%s", authConfig.AuthenticationMode())
-	var setupNotice bytes.Buffer
-	if err := provisionInitialSetupToken(context.Background(), authManager, authConfig.SetupToken, &setupNotice); err != nil {
-		log.Fatalf("failed to provision authentication setup token: %v", err)
-	}
-	mailCredentials := mailauth.New(mailboxOAuthConfig, db, secretKey)
+	authManager := auth.NewManager(authConfig, db)
+	mailCredentials := mailauth.New(&mailauth.Config{}, db, processKey[:])
 	mailCredentials.SetAccountProxyResolver(accountStore.AccountProxy)
-	if err := mailCredentials.SecureOAuthCredentials(context.Background()); err != nil {
-		log.Fatalf("failed to secure mailbox OAuth credentials: %v", err)
-	}
-	log.Printf("boot: mailbox credential service initialized")
-
 	if err := authManager.EnsureDefaultUser(); err != nil {
-		log.Fatalf("failed to ensure default user: %v", err)
+		return fmt.Errorf("ensure local reader profile: %w", err)
 	}
-	log.Printf("boot: default user ensured")
-	if err := accountStore.SecurePasswords(context.Background()); err != nil {
-		log.Fatalf("failed to secure stored mailbox passwords: %v", err)
+	accountID, err := config.ProvisionSingleAccount(context.Background(), db, singleAccount)
+	if err != nil {
+		return err
 	}
+	if err := config.ClearPersistedMailboxCredentials(context.Background(), db); err != nil {
+		return err
+	}
+	accountStore.SetRuntimeCredential(accountID, singleAccount.Password)
 
 	ctx, cancel := context.WithCancel(rootCtx)
 	defer cancel()
 
-	if authManager.IsEnabled() {
-		authManager.StartSessionCleanup(ctx)
-		mailCredentials.StartCleanup(ctx)
-		log.Printf("boot: session cleanup worker started")
-	}
-
 	syncer := mail.NewSyncOrchestrator(db, accountStore, blobStore, mailCredentials)
-	syncer.EnableOutlookWebhooks(httpConfig.OutlookWebhookURL(), secretKey)
+	// The configured runtime only provisions IMAP; Outlook webhooks are unused.
 	log.Printf("boot: sync orchestrator initialized")
 	vapidPublicKey, vapidPrivateKey := loadOrGenerateVAPIDKeys(filepath.Join(dataDir, "vapid_private.key"), filepath.Join(dataDir, "vapid_public.key"))
 	vapidSubject := os.Getenv("GOFER_VAPID_SUBJECT")
@@ -208,6 +197,7 @@ func RunShared(rootCtx context.Context) error {
 
 	compress := handler.CompressResponses
 	var handler http.Handler = h.LocaleMiddleware(views.WithListViewCookie(mux))
+	handler = singleAccountSurface(handler)
 	handler = authManager.Middleware(handler)
 	handler = compress(handler)
 	handler = httpConfig.Middleware(handler)
@@ -219,30 +209,7 @@ func RunShared(rootCtx context.Context) error {
 	fmt.Printf("Gofer running on %s\n", httpConfig.BaseURL)
 	fmt.Printf("listening on %s\n", httpConfig.ListenAddr)
 	fmt.Printf("database: %s\n", db.Path())
-	if authConfig.Enabled {
-		providers := []string{}
-		if authManager.HasGoogleLogin() {
-			providers = append(providers, "Google")
-		}
-		if authManager.HasMicrosoftLogin() {
-			providers = append(providers, "Microsoft")
-		}
-		if authManager.HasOIDCLogin() {
-			providers = append(providers, authManager.OIDCLoginName())
-		}
-		appLogin := "none"
-		if len(providers) > 0 {
-			appLogin = strings.Join(providers, ", ")
-		}
-		fmt.Printf("auth: %s (application login: %s)\n", authConfig.AuthenticationMode(), appLogin)
-	} else {
-		fmt.Printf("auth: disabled (local mode)\n")
-	}
-	// Emit the entire notice together after startup details, rather than burying
-	// its one-time secret among initialization messages.
-	if _, err := setupNotice.WriteTo(os.Stderr); err != nil {
-		log.Fatalf("failed to display setup notice: %v", err)
-	}
+	fmt.Printf("auth: disabled (single-account local mode)\n")
 	defer startControlSocket(dbPath, db)()
 	listener, err := net.Listen("tcp", httpConfig.ListenAddr)
 	if err != nil {
@@ -305,32 +272,4 @@ func loadVAPIDKeys(privatePath, publicPath string) (string, string, error) {
 	}
 	log.Printf("generated new VAPID key pair in %s", filepath.Dir(privatePath))
 	return publicKey, privateKey, nil
-}
-
-func loadOrGenerateSecretKey(path string) []byte {
-	if envKey := os.Getenv("GOFER_SECRET_KEY"); envKey != "" {
-		key, err := hex.DecodeString(envKey)
-		if err != nil || len(key) != 32 {
-			log.Fatalf("invalid GOFER_SECRET_KEY: must be 64 hex characters (32 bytes)")
-		}
-		return key
-	}
-
-	data, err := os.ReadFile(path)
-	if err == nil && len(data) == 32 {
-		return data
-	}
-
-	key := make([]byte, 32)
-	if _, err := rand.Read(key); err != nil {
-		log.Fatalf("generate secret key: %v", err)
-	}
-
-	os.MkdirAll(filepath.Dir(path), 0755)
-	if err := os.WriteFile(path, key, 0600); err != nil {
-		log.Fatalf("write secret key: %v", err)
-	}
-
-	log.Printf("generated new secret key at %s", path)
-	return key
 }
