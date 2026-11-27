@@ -5,6 +5,7 @@ package storage
 // Optional historical tables with the retired-empty policy are recognized only
 // when empty, so provider state or search-document content is never discarded.
 var userStorageMigrationTables = map[string]migrationTableRule{
+	"ingest_cursor":                   {migrationLocal, `(SELECT a.user_id FROM @accounts a WHERE a.id=r.account_id)`, "account_id,folder_id,uid_validity,highest_uid,updated_at"},
 	"gofer_storage_layout":            {migrationGenerated, ``, "singleton,layout_version,layout_id,manifest_digest"},
 	"account_caldav_configs":          {migrationLocal, `r.user_id`, "account_id,user_id,base_url,username,encrypted_password,use_account_credentials,updated_at"},
 	"account_contact_address_books":   {migrationLocal, `r.user_id`, "account_id,user_id,id,url,name,is_default,last_sync_token,last_success_at,last_error,created_at,updated_at"},

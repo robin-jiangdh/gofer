@@ -2081,4 +2081,14 @@ CREATE TABLE IF NOT EXISTS account_idle_limits (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT OR REPLACE INTO schema_version (version) VALUES (155);
+-- Ingest acknowledgements must never change the reader's sync state.
+CREATE TABLE IF NOT EXISTS ingest_cursor (
+    account_id TEXT NOT NULL,
+    folder_id TEXT NOT NULL,
+    uid_validity INTEGER NOT NULL CHECK(uid_validity BETWEEN 1 AND 4294967295),
+    highest_uid INTEGER NOT NULL DEFAULT 0 CHECK(highest_uid BETWEEN 0 AND 4294967295),
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(account_id, folder_id)
+);
+
+INSERT OR REPLACE INTO schema_version (version) VALUES (156);

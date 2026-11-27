@@ -27,7 +27,7 @@ const quotedHeaderMessage = "Date: Fri, 2 Oct 2026 12:30:00 +0000\r\n" +
 // serveUnescapedEnvelope plays a server that writes header text into ENVELOPE
 // between quotes without escaping the quotes inside it, as some servers do.
 // Asked for header lines instead, it sends them as a literal.
-func serveUnescapedEnvelope(conn net.Conn, uidValidity uint32, headers []string) {
+func serveUnescapedEnvelope(conn net.Conn, uidValidity uint32, headers []string, observers ...func(string)) {
 	defer conn.Close()
 	writer := bufio.NewWriter(conn)
 	fmt.Fprint(writer, "* PREAUTH [CAPABILITY IMAP4rev1] ready\r\n")
@@ -37,6 +37,9 @@ func serveUnescapedEnvelope(conn net.Conn, uidValidity uint32, headers []string)
 		line, err := reader.ReadString('\n')
 		if err != nil {
 			return
+		}
+		for _, observe := range observers {
+			observe(line)
 		}
 		parts := strings.Fields(line)
 		if len(parts) < 2 {

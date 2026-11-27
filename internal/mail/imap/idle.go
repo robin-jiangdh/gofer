@@ -157,11 +157,8 @@ func (w *IdleWatcher) Run(ctx context.Context) {
 		case <-timer.C:
 		}
 
-		if retryIn != idleUnsupportedRetry && backoff < idleMaxReconnectBackoff {
-			backoff *= 2
-			if backoff > idleMaxReconnectBackoff {
-				backoff = idleMaxReconnectBackoff
-			}
+		if retryIn != idleUnsupportedRetry {
+			backoff = ReconnectBackoff(backoff)
 		}
 	}
 }
