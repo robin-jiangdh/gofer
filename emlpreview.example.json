@@ -1,0 +1,7 @@
+{
+  "enabled": false,
+  "temp_dir": "/var/tmp/gofer-eml-preview",
+  "ttl": "24h",
+  "sweep_interval": "1h",
+  "max_bytes": 67108864
+}

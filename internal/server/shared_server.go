@@ -197,6 +197,8 @@ func RunShared(rootCtx context.Context) error {
 	registerIngestOperations(mux, ingestHandler)
 	previewService := sharedPreview(db, accountStore, accountID)
 	ingestpreview.Register(mux, previewService)
+	stopEMLPreview := registerSharedEMLPreview(ctx, mux)
+	defer stopEMLPreview()
 	if httpConfig.OutlookWebhooks {
 		mux.Handle("POST "+httpguard.OutlookWebhookPath, mail.OutlookWebhookHandler(syncer))
 	}
@@ -204,7 +206,7 @@ func RunShared(rootCtx context.Context) error {
 	h.StartAccountDeletionCleanup(ctx)
 
 	compress := handler.CompressResponses
-	var handler http.Handler = h.LocaleMiddleware(views.WithListViewCookie(mux))
+	var handler http.Handler = h.LocaleMiddleware(views.WithListViewCookie(emlPreviewPathGuard(mux)))
 	handler = singleAccountSurface(handler)
 	handler = authManager.Middleware(handler)
 	handler = compress(handler)
