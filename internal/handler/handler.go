@@ -453,15 +453,11 @@ func (h *Handler) resolvePassword(ctx context.Context, cfg *models.AccountConfig
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
+	// These compatibility handlers remain available to direct package users.
+	// The configured single-account server wraps the mux and hides them.
 	h.RegisterAuthenticationRoutes(mux)
 	h.registerAdministrationRoutes(mux)
 	h.registerOwnerDiagnosticsRoutes(mux)
-
-	mux.HandleFunc("GET /auth/google/mailbox/callback", h.handleGoogleAccountCallback)
-	mux.HandleFunc("GET /auth/microsoft/mailbox/callback", h.handleMicrosoftAccountCallback)
-	mux.HandleFunc("GET "+microsoftDeviceSignInPath, h.handleMicrosoftDeviceSignInPage)
-	mux.HandleFunc("POST "+microsoftDeviceSignInPath, h.handleMicrosoftDeviceSignInPoll)
-	mux.HandleFunc("POST /api/accounts/oauth2/authorize", h.handleAccountOAuthAuthorize)
 
 	mux.HandleFunc("GET /", h.handleIndex)
 	mux.HandleFunc("GET /email/{id}", h.handleEmailPartial)

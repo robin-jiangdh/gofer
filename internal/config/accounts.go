@@ -24,6 +24,10 @@ type AccountStore struct {
 	// Account configuration is local; transport exceptions are instance policy.
 	policyDB *storage.DB
 	aes      cipher.AEAD
+	// runtimeCredential is populated only by the configured single-account
+	// startup path and is never copied to SQLite.
+	runtimeAccountID string
+	runtimePassword  string
 }
 
 const accountDeletionBatchSize int64 = 5000
@@ -49,6 +53,9 @@ func NewAccountStore(db *storage.DB, secretKey []byte) (*AccountStore, error) {
 }
 
 func (s *AccountStore) DecryptPassword(ctx context.Context, accountID string) (string, error) {
+	if accountID == s.runtimeAccountID && s.runtimePassword != "" {
+		return s.runtimePassword, nil
+	}
 	var userID string
 	var encrypted []byte
 	err := s.db.Read().QueryRowContext(ctx,
@@ -63,7 +70,17 @@ func (s *AccountStore) DecryptPassword(ctx context.Context, accountID string) (s
 	return s.decryptPassword(userID, accountID, passwordKindIMAP, encrypted)
 }
 
+// SetRuntimeCredential attaches the configured single-account password for
+// this process. The credential is consulted before any legacy database row.
+func (s *AccountStore) SetRuntimeCredential(accountID, password string) {
+	s.runtimeAccountID = accountID
+	s.runtimePassword = password
+}
+
 func (s *AccountStore) DecryptSmtpPassword(ctx context.Context, accountID string) (string, error) {
+	if accountID == s.runtimeAccountID && s.runtimePassword != "" {
+		return s.runtimePassword, nil
+	}
 	var userID string
 	var encrypted []byte
 	err := s.db.Read().QueryRowContext(ctx,

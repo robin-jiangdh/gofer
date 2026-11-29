@@ -3,17 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/cristianadrielbraun/gofer/internal/auditoperator"
-	"github.com/cristianadrielbraun/gofer/internal/auth"
-	"github.com/cristianadrielbraun/gofer/internal/authoperator"
 	"github.com/cristianadrielbraun/gofer/internal/server"
+	"github.com/joho/godotenv"
 	"io"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
-
-	"github.com/joho/godotenv"
 )
 
 func main() {
@@ -22,12 +18,7 @@ func main() {
 	defer stop()
 	serverExit := 0
 	exitCode := runApplication(ctx, os.Args[1:], os.Stdout, os.Stderr, func() {
-		if auth.LoadConfig("").AuthenticationMode() == auth.ModeManaged {
-			if err := server.RunManaged(ctx, os.Stdout, os.Stderr); err != nil {
-				fmt.Fprintf(os.Stderr, "Gofer startup or shutdown failed: %v\n", err)
-				serverExit = 1
-			}
-		} else if err := server.RunShared(ctx); err != nil {
+		if err := server.RunShared(ctx); err != nil {
 			fmt.Fprintf(os.Stderr, "Gofer startup or shutdown failed: %v\n", err)
 			serverExit = 1
 		}
@@ -45,21 +36,7 @@ const usage = `Usage:
   gofer help            show this help
   gofer healthcheck     probe the local /healthz endpoint (container HEALTHCHECK)
 
-Authentication:
-  gofer auth status
-  gofer auth users list
-  gofer auth setup-token rotate
-  gofer auth invite create --name <name> --username <username> [--expires-in <duration>]
-  gofer auth recover (--user-id <id> | --username <name>) --confirm <same value>
-  gofer auth sessions revoke (--user-id <id> | --username <name>) --confirm <same value>
-
-Administration:
-  gofer admin audit verify
-  gofer admin audit export [--format csv|jsonl] [--since <time>] [--until <time>] [--action <action>]
-
 Storage:
-  gofer storage inspect [--db PATH]
-  gofer storage migrate [--db PATH] --to PATH [--working-dir PATH] [--retry]
   gofer storage compress [--dir PATH] [--dry-run]
 `
 
@@ -68,14 +45,10 @@ func runApplication(ctx context.Context, args []string, stdout, stderr io.Writer
 		_, _ = io.WriteString(stdout, usage)
 		return 0
 	}
-	if handled, exitCode := runAuthCommand(ctx, args, stdout, stderr); handled {
-		return exitCode
-	}
-	if len(args) > 0 && args[0] == "admin" {
-		databasePath := server.ConfiguredDatabasePath()
-		return auditoperator.Run(ctx, args[1:], databasePath, func() ([]byte, error) {
-			return server.LoadExistingSecretKey(databasePath)
-		}, stdout, stderr)
+	// Legacy CLI dispatch stays disabled; see docs/single-account.md#retained-but-unreachable-code.
+	if len(args) > 0 && args[0] == "storage" && (len(args) < 2 || args[1] != "compress") {
+		_, _ = fmt.Fprintln(stderr, "gofer: storage inspection and migration commands are disabled in the single-account runtime")
+		return 2
 	}
 	if handled, exitCode := server.RunStorageCommand(ctx, args, stdout, stderr); handled {
 		return exitCode
@@ -94,11 +67,4 @@ func runApplication(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	serve()
 	return 0
-}
-
-func runAuthCommand(ctx context.Context, args []string, stdout, stderr io.Writer) (bool, int) {
-	if len(args) == 0 || args[0] != "auth" {
-		return false, 0
-	}
-	return true, authoperator.Run(ctx, args[1:], server.ConfiguredDatabasePath(), stdout, stderr)
 }

@@ -48,6 +48,16 @@ func TestSharedMainProcessDrainsOnSignal(t *testing.T) {
 	t.Setenv("GOFER_DB_PATH", filepath.Join(t.TempDir(), "gofer.db"))
 	t.Setenv("GOFER_SHUTDOWN_TIMEOUT", "5s")
 	t.Setenv("GOFER_SHARED_MAIN_PROCESS", "1")
+	configPath := filepath.Join(t.TempDir(), "gofer.json")
+	configData := []byte(`{
+  "imap": {"host":"imap.example.com", "port":993, "tls_mode":"tls", "username":"alex@example.com", "email":"alex@example.com"},
+  "smtp": {"host":"smtp.example.com", "port":465, "tls_mode":"tls", "username":"alex@example.com"}
+}`)
+	if err := os.WriteFile(configPath, configData, 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOFER_CONFIG", configPath)
+	t.Setenv("GOFER_IMAP_PASSWORD", "invented-mailbox-secret-615")
 
 	executable, err := os.Executable()
 	if err != nil {
