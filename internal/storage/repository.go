@@ -954,6 +954,8 @@ type SyncMessage struct {
 	FolderID         string
 	RemoteUID        uint32
 	MessageID        string
+	QQMid            string
+	DurableID        string
 	InReplyTo        string
 	References       string
 	Subject          string

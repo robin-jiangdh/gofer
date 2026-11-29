@@ -39,6 +39,7 @@ func DecodeHeader(s string) string {
 type SyncHeaders struct {
 	Subject    string
 	MessageID  string
+	QQMid      string
 	InReplyTo  string
 	References string
 	ListID     string
@@ -67,6 +68,7 @@ func ParseSyncHeaders(raw []byte) SyncHeaders {
 		parsed.Subject = DecodeHeader(header.Get("Subject"))
 	}
 	parsed.MessageID, _ = header.MessageID()
+	parsed.QQMid = strings.TrimSpace(header.Get("X-QQ-Mid"))
 	parsed.InReplyTo, parsed.References = ParseThreadHeaders(raw)
 	parsed.ListID = ParseListID(raw)
 	if date, err := header.Date(); err == nil {
