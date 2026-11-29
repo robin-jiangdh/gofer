@@ -1,0 +1,30 @@
+name: Go
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and vet
+    runs-on: ubuntu-latest
+    # Same compiler image the Dockerfile build stage uses, so the
+    # workflow checks exactly what the image build compiles.
+    container: golang:1.27.1-alpine3.24
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build
+        run: go build ./...
+
+      - name: Vet
+        run: go vet ./...
