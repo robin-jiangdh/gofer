@@ -12,6 +12,7 @@ import (
 	"github.com/cristianadrielbraun/gofer/internal/mail/ingest"
 	"github.com/cristianadrielbraun/gofer/internal/mail/ingestchain"
 	"github.com/cristianadrielbraun/gofer/internal/mail/ingestes"
+	"github.com/cristianadrielbraun/gofer/internal/storage"
 )
 
 type runnerClient struct {
@@ -22,6 +23,7 @@ type runnerClient struct {
 	closes      atomic.Int32
 	active      atomic.Bool
 	t           *testing.T
+	body        []byte
 }
 
 func (c *runnerClient) FolderStatus(context.Context, string) (imap.FolderStatus, bool, error) {
@@ -42,7 +44,20 @@ func (c *runnerClient) FetchBodyWithValidity(context.Context, string, uint32, ui
 	return nil, nil
 }
 func (c *runnerClient) FetchBodyMetadataWithValidity(context.Context, string, uint32, uint32) (imap.BodyMetadata, error) {
-	return imap.BodyMetadata{}, errors.New("unused")
+	if len(c.body) == 0 {
+		return imap.BodyMetadata{}, errors.New("unused")
+	}
+	return imap.BodyMetadata{Raw: c.body, InternalDate: time.Date(2026, 11, 12, 8, 0, 0, 0, time.UTC), Size: int64(len(c.body))}, nil
+}
+
+type runnerPendingStore struct {
+	*ingestes.MemoryStore
+	mailboxes []string
+}
+
+func (s *runnerPendingStore) CountPending(ctx context.Context, mailbox string) (int, error) {
+	s.mailboxes = append(s.mailboxes, mailbox)
+	return s.MemoryStore.CountPending(ctx, mailbox)
 }
 func runnerFixture(t *testing.T) (*Runner, *runnerClient, *ingest.MemoryCursorStore) {
 	t.Helper()
@@ -293,5 +308,48 @@ func TestRunnerESDisabledSkipsStoreAndEnabledProbeDegrades(t *testing.T) {
 	enabled.runOnce = func(context.Context) error { t.Fatal("driver ran with ES down"); return nil }
 	if err := enabled.round(t.Context()); err == nil || store.calls != 1 || enabled.Status().Lag != 1 || enabled.Status().ServerUIDNext != 5 {
 		t.Fatal(err, store.calls)
+	}
+}
+
+func TestRunnerWiresBackpressureGateOnlyWithESAndUsesEventMailbox(t *testing.T) {
+	for _, configured := range []bool{false, true} {
+		t.Run(map[bool]string{false: "ES disabled", true: "ES configured"}[configured], func(t *testing.T) {
+			cfg := DefaultConfig()
+			cfg.Enabled = true
+			cfg.Mailbox = "logical-mailbox"
+			cfg.FolderID = "folder"
+			cfg.PollInterval = "1h"
+			cfg.HeartbeatInterval = "1h"
+			cfg.Sink = ingestchain.Config{Mailbox: "sink-user@example.invalid", DiskRoot: t.TempDir(), OSSMirrorRoot: t.TempDir()}
+			cfg.ES.Enabled = configured
+			cfg.ES.Addresses = []string{"http://es.invalid"}
+
+			client := &runnerClient{t: t, status: imap.FolderStatus{UIDValidity: 7, UIDNext: 5}, body: []byte("From: Alex <alex@example.invalid>\r\nTo: Blair <blair@example.invalid>\r\nSubject: Batch gate test\r\nDate: Thu, 12 Nov 2026 08:00:00 +0000\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nInvented gate test message.")}
+			client.lockedSource.batches = [][]storage.SyncMessage{{{AccountID: "account", FolderID: "folder", RemoteUID: 4, DurableID: "runner-made-up-4"}}}
+			cursors := &ingest.MemoryCursorStore{}
+			if err := cursors.Save(t.Context(), "account", "folder", ingest.Cursor{UIDValidity: 7, HighestUID: 3}); err != nil {
+				t.Fatal(err)
+			}
+			store := &runnerPendingStore{MemoryStore: ingestes.NewMemoryStore()}
+			r, err := NewRunner(t.Context(), cfg, RunnerDependencies{AccountID: "account", Cursors: cursors, Connect: func(context.Context) (Client, error) { return client, nil }, ES: store})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.Stop()
+			if err := r.driver.RunOnce(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if configured {
+				if len(store.mailboxes) != 1 || store.mailboxes[0] != cfg.Mailbox {
+					t.Fatalf("count mailboxes=%v want %q", store.mailboxes, cfg.Mailbox)
+				}
+				events := store.Events()
+				if len(events) != 1 || events[0].Mailbox != cfg.Mailbox || events[0].Mailbox != store.mailboxes[0] {
+					t.Fatalf("events=%+v count mailboxes=%v", events, store.mailboxes)
+				}
+			} else if len(store.mailboxes) != 0 || len(store.Events()) != 0 {
+				t.Fatalf("disabled ES was used: count mailboxes=%v events=%+v", store.mailboxes, store.Events())
+			}
+		})
 	}
 }

@@ -411,3 +411,102 @@ func TestBackpressureDoesNotRestartExhaustedItemRetryBudget(t *testing.T) {
 		t.Fatalf("failed calls=%d overload calls=%d cursor=%d", failedCalls, overloadCalls, highest(t, store))
 	}
 }
+
+func TestBackpressureGatePausesAndRechecksBeforeBatchReplay(t *testing.T) {
+	d, _, store, shadow := fixture(t, messages(1, 2))
+	gateCalls := 0
+	var sinkCalls []uint32
+	d.options.BackpressureGate = func(context.Context) error {
+		gateCalls++
+		if gateCalls == 1 {
+			return fmt.Errorf("pending limit: %w", ErrBackpressure)
+		}
+		return nil
+	}
+	d.sink = SinkFunc(func(_ context.Context, m storage.SyncMessage) error {
+		sinkCalls = append(sinkCalls, m.RemoteUID)
+		return nil
+	})
+	waits := 0
+	d.wait = func(_ context.Context, delay time.Duration) error {
+		waits++
+		if highest(t, store) != 0 || delay != time.Second {
+			t.Fatalf("cursor=%d delay=%v", highest(t, store), delay)
+		}
+		return nil
+	}
+	if err := d.RunOnce(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	wantDecisions := []Decision{
+		{UIDValidity: 7, Action: EpochReset},
+		{DurableID: "made-up-1", UID: 1, UIDValidity: 7, Action: BackpressurePaused, Attempt: 1, Err: fmt.Errorf("pending limit: %w", ErrBackpressure)},
+		{DurableID: "made-up-1", UID: 1, UIDValidity: 7, Action: Sunk, Attempt: 1},
+		{DurableID: "made-up-2", UID: 2, UIDValidity: 7, Action: Sunk, Attempt: 1},
+		{DurableID: "made-up-2", UID: 2, UIDValidity: 7, Action: CursorAdvanced, Attempt: 1},
+	}
+	gotDecisions := shadow.Decisions()
+	if gateCalls != 2 || waits != 1 || highest(t, store) != 2 || !reflect.DeepEqual(sinkCalls, []uint32{1, 2}) || !reflect.DeepEqual(gotDecisions, wantDecisions) {
+		t.Fatalf("gate calls=%d waits=%d cursor=%d sinks=%v decisions=%+v", gateCalls, waits, highest(t, store), sinkCalls, gotDecisions)
+	}
+}
+
+func TestBackpressureGateErrorReturnsWithoutSinkAckOrCursorCommit(t *testing.T) {
+	d, _, store, shadow := fixture(t, messages(1, 2))
+	sentinel := errors.New("pending count failed")
+	gateCalls, sinkCalls := 0, 0
+	d.options.BackpressureGate = func(context.Context) error { gateCalls++; return sentinel }
+	d.sink = SinkFunc(func(context.Context, storage.SyncMessage) error { sinkCalls++; return nil })
+	err := d.RunOnce(t.Context())
+	if !errors.Is(err, sentinel) || gateCalls != 1 || sinkCalls != 0 || highest(t, store) != 0 {
+		t.Fatalf("err=%v gate calls=%d sink calls=%d cursor=%d", err, gateCalls, sinkCalls, highest(t, store))
+	}
+	if got, want := shadow.Decisions(), []Decision{{UIDValidity: 7, Action: EpochReset}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("decisions=%+v want %+v", got, want)
+	}
+}
+
+func TestBackpressureGateOncePerBatchAndNeverForEmptyBatch(t *testing.T) {
+	d, _, _, _ := fixture(t, messages(1, 2), messages(3))
+	var calls []string
+	d.options.BackpressureGate = func(context.Context) error { calls = append(calls, "gate"); return nil }
+	d.sink = SinkFunc(func(_ context.Context, m storage.SyncMessage) error {
+		calls = append(calls, fmt.Sprintf("sink-%d", m.RemoteUID))
+		return nil
+	})
+	if err := d.RunOnce(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"gate", "sink-1", "sink-2", "gate", "sink-3"}; !reflect.DeepEqual(calls, want) {
+		t.Fatalf("calls=%v want %v", calls, want)
+	}
+
+	empty, _, _, _ := fixture(t, []storage.SyncMessage{})
+	emptyCalls := 0
+	empty.options.BackpressureGate = func(context.Context) error { emptyCalls++; return nil }
+	empty.sink = SinkFunc(func(context.Context, storage.SyncMessage) error { t.Fatal("empty batch reached sink"); return nil })
+	if err := empty.RunOnce(t.Context()); err != nil || emptyCalls != 0 {
+		t.Fatalf("err=%v gate calls=%d", err, emptyCalls)
+	}
+}
+
+func TestNilBackpressureGatePreservesDispatchDecisions(t *testing.T) {
+	d, _, store, shadow := fixture(t, messages(1, 2))
+	var sinkCalls []uint32
+	d.sink = SinkFunc(func(_ context.Context, m storage.SyncMessage) error {
+		sinkCalls = append(sinkCalls, m.RemoteUID)
+		return nil
+	})
+	if err := d.RunOnce(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	want := []Decision{
+		{UIDValidity: 7, Action: EpochReset},
+		{DurableID: "made-up-1", UID: 1, UIDValidity: 7, Action: Sunk, Attempt: 1},
+		{DurableID: "made-up-2", UID: 2, UIDValidity: 7, Action: Sunk, Attempt: 1},
+		{DurableID: "made-up-2", UID: 2, UIDValidity: 7, Action: CursorAdvanced, Attempt: 1},
+	}
+	if !reflect.DeepEqual(shadow.Decisions(), want) || !reflect.DeepEqual(sinkCalls, []uint32{1, 2}) || highest(t, store) != 2 {
+		t.Fatalf("decisions=%+v calls=%v cursor=%d", shadow.Decisions(), sinkCalls, highest(t, store))
+	}
+}

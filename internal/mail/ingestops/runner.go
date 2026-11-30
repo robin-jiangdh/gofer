@@ -102,7 +102,7 @@ func NewRunner(ctx context.Context, cfg Config, d RunnerDependencies) (*Runner, 
 	if err != nil {
 		return nil, fmt.Errorf("construct ingest sink: %w", err)
 	}
-	r.driver, err = ingest.New(DeferredSource{Source: c, Metrics: r.metrics}, sink, d.Cursors, ingest.Options{AccountID: d.AccountID, FolderID: cfg.FolderID, RemoteName: cfg.RemoteName, Shadow: r})
+	r.driver, err = ingest.New(DeferredSource{Source: c, Metrics: r.metrics}, sink, d.Cursors, ingest.Options{AccountID: d.AccountID, FolderID: cfg.FolderID, RemoteName: cfg.RemoteName, Shadow: r, BackpressureGate: NewPendingBackpressureGate(d.ES, cfg.Mailbox, 1000)})
 	if err != nil {
 		return nil, err
 	}

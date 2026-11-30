@@ -21,6 +21,7 @@ type Options struct {
 	PollInterval                    time.Duration
 	Heartbeat                       Heartbeat
 	Shadow                          ShadowRecorder
+	BackpressureGate                func(context.Context) error
 }
 
 // Driver serializes dispatch for one folder. Run and RunOnce must not overlap.
@@ -172,6 +173,9 @@ func (d *Driver) reset(ctx context.Context, c *Cursor, epoch uint32) error {
 }
 
 func (d *Driver) dispatch(ctx context.Context, batch []storage.SyncMessage, c *Cursor, blocked *bool) error {
+	if len(batch) == 0 {
+		return nil
+	}
 	attempts := make([]int, len(batch))
 	terminal := make([]bool, len(batch))
 	pause := time.Duration(0)
@@ -180,7 +184,20 @@ func (d *Driver) dispatch(ctx context.Context, batch []storage.SyncMessage, c *C
 		gap := *blocked
 		var checkpoint Decision
 		paused := false
+		if d.options.BackpressureGate != nil {
+			err := d.options.BackpressureGate(ctx)
+			if errors.Is(err, ErrBackpressure) {
+				m := batch[0]
+				d.options.Shadow.Record(ctx, Decision{DurableID: m.DurableID, UID: m.RemoteUID, UIDValidity: c.UIDValidity, Action: BackpressurePaused, Attempt: 1, Err: err})
+				paused = true
+			} else if err != nil {
+				return err
+			}
+		}
 		for i, m := range batch {
+			if paused {
+				break
+			}
 			// An isolated item stays failed for this run even if overload on
 			// a later UID causes this batch to replay.
 			if terminal[i] {
