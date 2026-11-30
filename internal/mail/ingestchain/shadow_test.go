@@ -44,7 +44,8 @@ func TestShadowSampleD25Acceptance(t *testing.T) {
 		"02-plain-nonqq.eml": "f8204e69042e8466db05334b2cf1e4f9",
 		"03-fytinc-so.eml":   "mm-gap-20261112003-fyt",
 	}
-	// D-22: Stage 2 retains Gofer's unbracketed Message-ID, producing
+	// D-22 was decided on 2026-11-30: the bracket-stripped Message-ID form
+	// is final, and Stage 2 remains unchanged. It produces
 	// b86910f372215ec5a7929b19ceca2808; the reference golden uses
 	// f8204e69042e8466db05334b2cf1e4f9 with brackets retained.
 	comparisonGolden := make(map[string]Golden)
@@ -89,6 +90,20 @@ func TestShadowSampleD25Acceptance(t *testing.T) {
 			t.Errorf("sample %s canonical field differences=%v want exactly %v", filepath.Base(path), fields, wantFields)
 		}
 		doc := readDoc(t, r)
+		if i == 1 {
+			if doc.EmailID != "b86910f372215ec5a7929b19ceca2808" {
+				t.Fatalf("sample 02 email_id=%q want b86910f372215ec5a7929b19ceca2808", doc.EmailID)
+			}
+			if doc.QQEmailID != "b86910f372215ec5a7929b19ceca2808" {
+				t.Fatalf("sample 02 qq_email_id=%q want b86910f372215ec5a7929b19ceca2808", doc.QQEmailID)
+			}
+			if doc.HTMLFile != "b86910f372215ec5a7929b19ceca2808.html" {
+				t.Fatalf("sample 02 html_file=%q want b86910f372215ec5a7929b19ceca2808.html", doc.HTMLFile)
+			}
+			if doc.TraceID != "op_b86910f372215ec5a7929b19ceca2808" {
+				t.Fatalf("sample 02 trace_id=%q want op_b86910f372215ec5a7929b19ceca2808", doc.TraceID)
+			}
+		}
 		if doc.EmailUser != "op@cityocean.com" || doc.ArchiveIndex != "mailparsing_202611" || doc.TraceID != "op_"+id {
 			t.Errorf("reference fixture config: email_user=%q archive_index=%q trace_id=%q", doc.EmailUser, doc.ArchiveIndex, doc.TraceID)
 		}
