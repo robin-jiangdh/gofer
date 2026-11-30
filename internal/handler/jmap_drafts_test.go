@@ -53,6 +53,11 @@ func TestDiscardJMAPDraftQueuesNoIMAPDelete(t *testing.T) {
 }
 
 func TestDeleteReadPaneJMAPDraftRemovesRemoteCopy(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "jmap") {
+		return
+	}
+
 	for _, mode := range []string{"draft", "changed", "sent", "gone", "foreign"} {
 		t.Run(mode, func(t *testing.T) {
 			h, db := newAccountOwnershipTestHandler(t)

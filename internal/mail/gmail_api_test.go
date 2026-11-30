@@ -77,6 +77,10 @@ func TestSyncGmailAPIFoldersFailureLeavesExistingFolderActive(t *testing.T) {
 }
 
 func TestShouldUseGmailAPIMailIsAlwaysUsedForGmailAccounts(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	orchestrator := NewSyncOrchestrator(nil, nil, nil, labelSyncTestTokens{})
 	cfg := &models.AccountConfig{Provider: providers.ProviderGmail}
 
@@ -91,6 +95,10 @@ func TestShouldUseGmailAPIMailIsAlwaysUsedForGmailAccounts(t *testing.T) {
 }
 
 func TestSyncGmailAPIAccountImportsLabelsMessagesAndCursor(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO accounts (id, user_id, provider, email_address) VALUES ('acc', 'default', ?, 'user@example.com')`, providers.ProviderGmail); err != nil {
@@ -257,6 +265,10 @@ func TestSyncGmailAPIAccountImportsLabelsMessagesAndCursor(t *testing.T) {
 }
 
 func TestSyncGmailAPIAccountRefreshesTokenAfterUnauthorized(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO accounts (id, user_id, provider, email_address) VALUES ('acc', 'default', ?, 'user@example.com')`, providers.ProviderGmail); err != nil {
@@ -336,6 +348,10 @@ func TestSyncGmailAPIAccountRefreshesTokenAfterUnauthorized(t *testing.T) {
 }
 
 func TestSyncGmailAPIHistoricalImportRefreshesTokenForMessageList(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO accounts (id, user_id, provider, email_address) VALUES ('acc', 'default', ?, 'user@example.com')`, providers.ProviderGmail); err != nil {
@@ -412,6 +428,10 @@ func TestSyncGmailAPIHistoricalImportRefreshesTokenForMessageList(t *testing.T) 
 // import: the next sync goes through every label again, without fetching what
 // is already stored.
 func TestSyncGmailAPIAccountFinishesImportForExistingProviderMessages(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO accounts (id, user_id, provider, email_address) VALUES ('acc', 'default', ?, 'user@example.com')`, providers.ProviderGmail); err != nil {
@@ -483,6 +503,10 @@ func TestSyncGmailAPIAccountFinishesImportForExistingProviderMessages(t *testing
 // An import that stopped part way left a live cursor behind. The next sync
 // finishes the import before it uses the cursor.
 func TestSyncGmailAPIAccountFinishesInterruptedImportBeforeHistory(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO accounts (id, user_id, provider, email_address) VALUES ('acc', 'default', ?, 'user@example.com')`, providers.ProviderGmail); err != nil {
@@ -592,6 +616,10 @@ func TestSyncGmailAPIAccountFinishesInterruptedImportBeforeHistory(t *testing.T)
 }
 
 func TestRepairGmailAPIAccountRunsHistoricalImportForExistingProviderMessages(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO accounts (id, user_id, provider, email_address, auth_method) VALUES ('acc', 'default', ?, 'user@example.com', 'oauth2')`, providers.ProviderGmail); err != nil {
@@ -714,6 +742,10 @@ func TestRepairGmailAPIAccountRunsHistoricalImportForExistingProviderMessages(t 
 }
 
 func TestSyncGmailAPIHistoricalImportFetchesMetadataInParallel(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO accounts (id, user_id, provider, email_address) VALUES ('acc', 'default', ?, 'user@example.com')`, providers.ProviderGmail); err != nil {
@@ -793,6 +825,10 @@ func TestSyncGmailAPIHistoricalImportFetchesMetadataInParallel(t *testing.T) {
 }
 
 func TestSyncGmailAPIAccountUsesHistoryAfterFinishedImport(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO accounts (id, user_id, provider, email_address) VALUES ('acc', 'default', ?, 'user@example.com')`, providers.ProviderGmail); err != nil {
@@ -911,6 +947,10 @@ func TestSyncGmailAPIAccountUsesHistoryAfterFinishedImport(t *testing.T) {
 }
 
 func TestSyncGmailAPIHistoryAppliesExplicitMessageDeletion(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	msgID := seedGmailAPIHistoryTestState(t, db, "gmail-deleted")
@@ -967,6 +1007,10 @@ func TestSyncGmailAPIHistoryAppliesExplicitMessageDeletion(t *testing.T) {
 // Messages Gmail's history reports as added are announced as new mail, per
 // folder, like IMAP's; label changes to known mail are not.
 func TestSyncGmailAPIHistoryAnnouncesAddedMail(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	seedGmailAPIHistoryTestState(t, db, "gmail-known")
@@ -1050,6 +1094,10 @@ func TestSyncGmailAPIHistoryAnnouncesAddedMail(t *testing.T) {
 // Mail rules run on the mail history adds, before it is announced, and a
 // message they mark read is announced as read.
 func TestSyncGmailAPIHistoryRunsMailRules(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	seedGmailAPIHistoryTestState(t, db, "gmail-known")
@@ -1151,6 +1199,10 @@ func TestSyncGmailAPIHistoryRunsMailRules(t *testing.T) {
 }
 
 func TestSyncGmailAPIHistoryQueuesAndRecoversTransientMessage404(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	seedGmailAPIHistoryTestState(t, db, "")
@@ -1241,6 +1293,10 @@ func TestSyncGmailAPIHistoryQueuesAndRecoversTransientMessage404(t *testing.T) {
 }
 
 func TestSyncGmailAPIHistoryRequiresRepeated404BeforeSoftDelete(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	msgID := seedGmailAPIHistoryTestState(t, db, "gmail-stale")

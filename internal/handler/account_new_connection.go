@@ -85,6 +85,11 @@ func parseTypedAccountTest(w http.ResponseWriter, r *http.Request) (models.Creat
 		return models.CreateAccountRequest{}, false
 	}
 	req := accountRequestFromForm(r)
+	if err := providers.AllowedProvider(firstNonEmptyString(req.Provider, providers.ProviderIMAP), req.IMAPHost, req.SMTPHost); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return req, false
+	}
+
 	if req.Provider == providers.ProviderJMAP {
 		if req.EmailAddress == "" {
 			http.Error(w, i18n.T(r.Context(), "server.error.all_required_fields_must_be_filled_in"), http.StatusBadRequest)
@@ -140,6 +145,11 @@ func (h *Handler) savedAccountPasswords(r *http.Request, id string) (password, s
 }
 
 func (h *Handler) writeTypedAccountTest(w http.ResponseWriter, r *http.Request, req models.CreateAccountRequest) {
+	if err := providers.AllowedProvider(firstNonEmptyString(req.Provider, providers.ProviderIMAP), req.IMAPHost, req.SMTPHost); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
 	defer cancel()
 	if req.Provider == providers.ProviderJMAP {
@@ -206,6 +216,10 @@ func (h *Handler) writeJMAPAccountTest(ctx context.Context, w http.ResponseWrite
 // URL. The wizard sends the URL its connection test found; without one, as
 // when the test was skipped, discovery runs here as it does in the test.
 func (h *Handler) prepareJMAPAccount(r *http.Request, req *models.CreateAccountRequest) error {
+	if err := providers.AllowedProvider(providers.ProviderJMAP); err != nil {
+		return err
+	}
+
 	if req.Username == "" {
 		req.Username = req.EmailAddress
 	}
@@ -233,6 +247,10 @@ func (h *Handler) prepareJMAPAccount(r *http.Request, req *models.CreateAccountR
 // server field keeps a session URL as entered; a host, or nothing, is looked
 // up with the typed password, or the saved one when it was left blank.
 func (h *Handler) resolveJMAPAccountChanges(r *http.Request, accountID string, req *models.CreateAccountRequest) error {
+	if err := providers.AllowedProvider(providers.ProviderJMAP); err != nil {
+		return err
+	}
+
 	if req.EmailAddress == "" {
 		return errors.New("Email address is required")
 	}

@@ -39,6 +39,10 @@ func ownedIncomingMessageFixture(t *testing.T) (*storage.DB, *UserAccountStore, 
 }
 
 func TestUserCalendarIncomingDiscoveryBoundedOwnedAndReadOnly(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	system, accounts, candidates := ownedIncomingMessageFixture(t)
 	for _, owner := range []string{"alice", "bob", "alice"} {
 		c := candidates[owner]
@@ -103,6 +107,10 @@ func TestUserCalendarIncomingDiscoveryBoundedOwnedAndReadOnly(t *testing.T) {
 }
 
 func TestUserCalendarIncomingMessageReceiptAndRawIdentityAcrossEviction(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, accounts, candidates := ownedIncomingMessageFixture(t)
 	claims := make(map[string]*UserCalendarIncomingMessageSnapshot)
 	for _, owner := range []string{"alice", "bob"} {
@@ -192,6 +200,10 @@ func TestUserCalendarIncomingMessageReceiptAndRawIdentityAcrossEviction(t *testi
 }
 
 func TestUserCalendarIncomingMessageWriterWaitRechecksIdentityAndLifecycle(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"sender", "folder", "receipt", "connection", "owner", "account"} {
 		t.Run(change, func(t *testing.T) {
 			system, accounts, candidates := ownedIncomingMessageFixture(t)
@@ -266,6 +278,10 @@ func TestUserCalendarIncomingMessageWriterWaitRechecksIdentityAndLifecycle(t *te
 }
 
 func TestUserCalendarIncomingMessageReceiptTriggerRollback(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, fault := range []string{"ignore", "sender", "receipt", "connection"} {
 		t.Run(fault, func(t *testing.T) {
 			_, accounts, candidates := ownedIncomingMessageFixture(t)
@@ -293,6 +309,10 @@ func TestUserCalendarIncomingMessageReceiptTriggerRollback(t *testing.T) {
 }
 
 func TestUserCalendarIncomingDeliveryAssociationIsExactAndDiagnosticOnly(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"confirmed", "foreign-event", "not-invited", "ambiguous", "trigger-ambiguity"} {
 		t.Run(mode, func(t *testing.T) {
 			_, accounts, candidates := ownedIncomingMessageFixture(t)
@@ -361,6 +381,10 @@ func TestUserCalendarIncomingDeliveryAssociationIsExactAndDiagnosticOnly(t *test
 }
 
 func TestUserCalendarIncomingDiscoveryExcludesAnotherOwnedAccount(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, accounts, candidates := ownedIncomingMessageFixture(t)
 	extra, err := accounts.CreateAccount(t.Context(), "alice", secureAccountStoreTestRequest("alice-other@example.com"))
 	if err != nil {
@@ -395,6 +419,10 @@ func TestUserCalendarIncomingDiscoveryExcludesAnotherOwnedAccount(t *testing.T) 
 }
 
 func TestUserCalendarIncomingReceiptLongErrorsRemainRetryable(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, accounts, candidates := ownedIncomingMessageFixture(t)
 	c, err := accounts.SnapshotCalendarIncomingMessage(t.Context(), candidates["alice"])
 	if err != nil {
@@ -419,6 +447,10 @@ func TestUserCalendarIncomingReceiptLongErrorsRemainRetryable(t *testing.T) {
 }
 
 func TestUserCalendarIncomingMessageConcurrentReceiptAndUnrelatedMailChanges(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, accounts, candidates := ownedIncomingMessageFixture(t)
 	first, err := accounts.SnapshotCalendarIncomingMessage(t.Context(), candidates["alice"])
 	if err != nil {
@@ -450,6 +482,10 @@ func TestUserCalendarIncomingMessageConcurrentReceiptAndUnrelatedMailChanges(t *
 }
 
 func TestUserCalendarIncomingDiscoveryRechecksLateGuard(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, accounts, candidates := ownedIncomingMessageFixture(t)
 	if err := accounts.WithUser(t.Context(), "alice", func(_ *AccountStore, db *storage.DB) error {
 		var calls int

@@ -45,6 +45,11 @@ func (x userContactPushTransport) RoundTrip(r *http.Request) (*http.Response, er
 }
 
 func TestUserContactPushGoogleOwnedCreateThenUpdate(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	var creates, updates, searches int
 	var mu sync.Mutex
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -216,8 +221,26 @@ type userContactPushFixture struct {
 
 func newUserContactPushFixture(t *testing.T, provider string, api http.Handler) *userContactPushFixture {
 	t.Helper()
-	f := &userContactPushFixture{accounts: map[string]*models.Account{}, server: httptest.NewServer(api)}
-	t.Cleanup(f.server.Close)
+	return newUserContactPushFixtureMode(t, provider, api, false)
+}
+
+// newIMAPContactPushFixture keeps lifecycle and routing checks on a live mail
+// provider, using an in-process CardDAV fake for its separate contacts service.
+func newIMAPContactPushFixture(t *testing.T, api http.Handler) *userContactPushFixture {
+	t.Helper()
+	return newUserContactPushFixtureMode(t, "carddav", api, true)
+}
+
+func newUserContactPushFixtureMode(t *testing.T, provider string, api http.Handler, inProcess bool) *userContactPushFixture {
+	t.Helper()
+	f := &userContactPushFixture{accounts: map[string]*models.Account{}}
+	if inProcess {
+		f.server = &httptest.Server{URL: "https://contacts.example.test"}
+		useContactStoreDAV(t, api)
+	} else {
+		f.server = httptest.NewServer(api)
+		t.Cleanup(f.server.Close)
+	}
 	previous := http.DefaultTransport
 	target, _ := url.Parse(f.server.URL)
 	http.DefaultTransport = userContactPushTransport{base: previous, target: target}
@@ -339,6 +362,9 @@ func seedUserContactPush(t *testing.T, f *userContactPushFixture, owner, provide
 func TestUserContactPushOutlookAndDAVOwnedCreateThenUpdate(t *testing.T) {
 	for _, provider := range []string{"outlook", "carddav"} {
 		t.Run(provider, func(t *testing.T) {
+			if provider == "outlook" && stage6cDisabledAccountEntry(t, provider) {
+				return
+			}
 			var mu sync.Mutex
 			calls := map[string]int{}
 			cards := map[string]string{}
@@ -408,7 +434,12 @@ func TestUserContactPushOutlookAndDAVOwnedCreateThenUpdate(t *testing.T) {
 					http.Error(w, "unexpected DAV method", 400)
 				}
 			})
-			f := newUserContactPushFixture(t, provider, api)
+			var f *userContactPushFixture
+			if provider == "carddav" {
+				f = newIMAPContactPushFixture(t, api)
+			} else {
+				f = newUserContactPushFixture(t, provider, api)
+			}
 			for _, owner := range []string{"alice", "bob"} {
 				for i := 0; i < 2; i++ {
 					id := seedUserContactPush(t, f, owner, provider)
@@ -447,6 +478,11 @@ func TestUserContactPushOutlookAndDAVOwnedCreateThenUpdate(t *testing.T) {
 }
 
 func TestUserContactPushPreflightAliasReboundDuringRefreshStopsWrite(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail", "outlook") {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		t.Run(provider, func(t *testing.T) {
 			var f *userContactPushFixture
@@ -691,12 +727,12 @@ func TestUserContactPushShutdownCancelsWholeOwnerJobWithoutLateFinalization(t *t
 			return
 		case <-release:
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"results":[]}`))
+		w.Header().Set("ETag", "v1")
+		w.WriteHeader(http.StatusCreated)
 	})
-	f := newUserContactPushFixture(t, "gmail", api)
+	f := newIMAPContactPushFixture(t, api)
 	defer close(release)
-	profile := seedUserContactPush(t, f, "alice", "gmail")
+	profile := seedUserContactPush(t, f, "alice", "carddav")
 	done := make(chan error, 1)
 	go func() { _, err := f.h.ProcessUserContactSyncOperations(t.Context(), "alice", 1); done <- err }()
 	select {
@@ -746,25 +782,34 @@ func TestUserContactPushPartialFanoutRetryKeepsAcceptedFirstTarget(t *testing.T)
 	calls := map[string]int{}
 	failSecond := true
 	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		token, _, _ := r.BasicAuth()
 		body, _ := io.ReadAll(r.Body)
 		_ = body
 		mu.Lock()
 		defer mu.Unlock()
-		calls[token+"|"+r.Method]++
+		kind := "create"
+		if r.Method == "REPORT" {
+			kind = "preflight"
+		}
+		if r.Header.Get("If-Match") != "" {
+			kind = "update"
+		}
+		calls[token+"|"+kind]++
 		w.Header().Set("Content-Type", "application/json")
-		if r.Method == "GET" {
-			_, _ = w.Write([]byte(`{"results":[]}`))
+		if r.Method == "REPORT" {
+			w.WriteHeader(http.StatusMultiStatus)
+			_, _ = io.WriteString(w, `<d:multistatus xmlns:d="DAV:"/>`)
 			return
 		}
 		if token == "second" && failSecond {
 			http.Error(w, "synthetic rejected write", 400)
 			return
 		}
-		_, _ = w.Write([]byte(`{"resourceName":"people/shared","etag":"accepted"}`))
+		w.Header().Set("ETag", "accepted")
+		w.WriteHeader(http.StatusCreated)
 	})
-	f := newUserContactPushFixture(t, "gmail", api)
-	other, err := f.h.userAccounts.CreateAccount(t.Context(), "alice", providers.GmailAccountRequest("second@example.com", "second", "second-subject"))
+	f := newIMAPContactPushFixture(t, api)
+	other, err := f.h.userAccounts.CreateAccount(t.Context(), "alice", &models.CreateAccountRequest{Provider: "imap", EmailAddress: "second@example.com", IMAPHost: "imap.example.test", SMTPHost: "smtp.example.test", Username: "second", Password: "synthetic"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -774,18 +819,23 @@ func TestUserContactPushPartialFanoutRetryKeepsAcceptedFirstTarget(t *testing.T)
 	}
 	for index, account := range ordered {
 		token := []string{"first", "second"}[index]
-		expires := time.Now().Add(time.Hour)
 		if err := f.h.userAccounts.WithAccountForUser(t.Context(), "alice", account.ID, func(_ *config.AccountStore, db *storage.DB) error {
 			_, err := db.Write().Exec(`UPDATE accounts SET email_sync_enabled=0 WHERE id=?`, account.ID)
 			return err
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.h.userCredentials.UpsertForUser(t.Context(), "alice", account.ID, "google", map[bool]string{true: "second-subject", false: "subject"}[account.ID == other.ID], token, "refresh", "Bearer", &expires, "https://www.googleapis.com/auth/contacts"); err != nil {
+		if err := f.h.userAccounts.WithAccountForUser(t.Context(), "alice", account.ID, func(local *config.AccountStore, _ *storage.DB) error {
+			cfg := contactStoreTestConfig()
+			cfg.Username = token
+			cfg.AddressBooks[0].ID = account.ID + "-book"
+			return local.SaveContactSyncConfig(t.Context(), "alice", account.ID, cfg, token+"-password")
+		}); err != nil {
 			t.Fatal(err)
 		}
+
 	}
-	id := seedUserContactPush(t, f, "alice", "gmail")
+	id := seedUserContactPush(t, f, "alice", "carddav")
 	if err := f.h.userAccounts.WithUser(t.Context(), "alice", func(_ *config.AccountStore, db *storage.DB) error {
 		return db.ReplaceContactSyncMemberships(t.Context(), "alice", id, []string{"account:" + ordered[0].ID, "account:" + ordered[1].ID})
 	}); err != nil {
@@ -795,14 +845,14 @@ func TestUserContactPushPartialFanoutRetryKeepsAcceptedFirstTarget(t *testing.T)
 		t.Fatal("second target failure missing", n, err)
 	}
 	if err := f.h.userAccounts.WithUser(t.Context(), "alice", func(_ *config.AccountStore, db *storage.DB) error {
-		accepted, err := db.GetContactSource(t.Context(), "alice", id, "gmail", ordered[0].ID)
+		accepted, err := db.GetContactSource(t.Context(), "alice", id, "carddav", ordered[0].ID)
 		if err != nil {
 			return err
 		}
 		if accepted == nil {
 			t.Fatal("accepted prefix lost")
 		}
-		failed, err := db.GetContactSource(t.Context(), "alice", id, "gmail", ordered[1].ID)
+		failed, err := db.GetContactSource(t.Context(), "alice", id, "carddav", ordered[1].ID)
 		if err != nil {
 			return err
 		}
@@ -822,7 +872,7 @@ func TestUserContactPushPartialFanoutRetryKeepsAcceptedFirstTarget(t *testing.T)
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if calls["first|POST"] != 1 || calls["first|PATCH"] != 1 || calls["second|POST"] != 2 {
+	if calls["first|create"] != 1 || calls["first|update"] != 1 || calls["second|create"] != 2 {
 		t.Fatal("retry duplicated accepted resource or missed failed target", calls)
 	}
 }
@@ -831,24 +881,26 @@ func TestUserContactPushThrottleDefersQueueAndPreservesOtherOwnerProgress(t *tes
 	var mu sync.Mutex
 	calls := map[string]int{}
 	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		token, _, _ := r.BasicAuth()
 		mu.Lock()
 		calls[token]++
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		if r.Method == "GET" {
-			_, _ = w.Write([]byte(`{"value":[]}`))
+		if r.Method == "REPORT" {
+			w.WriteHeader(http.StatusMultiStatus)
+			_, _ = io.WriteString(w, `<d:multistatus xmlns:d="DAV:"/>`)
 			return
 		}
-		if token == "alice-access" {
+		if token == "alice" {
 			w.Header().Set("Retry-After", "3600")
 			http.Error(w, `{"access_token":"synthetic-secret"}`, 429)
 			return
 		}
-		_, _ = w.Write([]byte(`{"id":"created","changeKey":"v1"}`))
+		w.Header().Set("ETag", "v1")
+		w.WriteHeader(http.StatusCreated)
 	})
-	f := newUserContactPushFixture(t, "outlook", api)
-	profile := seedUserContactPush(t, f, "alice", "outlook")
+	f := newIMAPContactPushFixture(t, api)
+	profile := seedUserContactPush(t, f, "alice", "carddav")
 	if n, err := f.h.ProcessUserContactSyncOperations(t.Context(), "alice", 1); err == nil || n != 1 {
 		t.Fatal("throttle not observed", n, err)
 	}
@@ -883,18 +935,23 @@ func TestUserContactPushThrottleDefersQueueAndPreservesOtherOwnerProgress(t *tes
 	if err != nil || !next.Equal(until) {
 		t.Fatal("queue did not retain provider deadline", next, until, err)
 	}
-	seedUserContactPush(t, f, "bob", "outlook")
+	seedUserContactPush(t, f, "bob", "carddav")
 	if n, err := f.h.ProcessUserContactSyncOperations(t.Context(), "bob", 1); err != nil || n != 1 {
 		t.Fatal("Alice throttle blocked Bob", n, err)
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if calls["alice-access"] != 2 || calls["bob-access"] != 2 {
+	if calls["alice"] != 2 || calls["bob"] != 2 {
 		t.Fatal("cooldown repeated provider requests or blocked other owner", calls)
 	}
 }
 
 func TestUserContactPushScopedRefreshPreservesRotationAndOwnerIsolation(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail", "outlook") {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		t.Run(provider, func(t *testing.T) {
 			var mu sync.Mutex
@@ -994,11 +1051,12 @@ func TestUserContactPushBlockedWriteReleasesLeaseAndRejectsChangedProfile(t *tes
 	var releaseOnce sync.Once
 	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if r.Method == "GET" {
-			_, _ = w.Write([]byte(`{"value":[]}`))
+		if r.Method == "REPORT" {
+			w.WriteHeader(http.StatusMultiStatus)
+			_, _ = io.WriteString(w, `<d:multistatus xmlns:d="DAV:"/>`)
 			return
 		}
-		if r.Header.Get("Authorization") == "Bearer alice-access" {
+		if strings.HasPrefix(r.URL.Path, "/books/alice/") {
 			close(entered)
 			select {
 			case <-release:
@@ -1006,12 +1064,13 @@ func TestUserContactPushBlockedWriteReleasesLeaseAndRejectsChangedProfile(t *tes
 				return
 			}
 		}
-		_, _ = w.Write([]byte(`{"id":"created","changeKey":"v1"}`))
+		w.Header().Set("ETag", "v1")
+		w.WriteHeader(http.StatusCreated)
 	})
-	f := newUserContactPushFixture(t, "outlook", api)
+	f := newIMAPContactPushFixture(t, api)
 	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
-	id := seedUserContactPush(t, f, "alice", "outlook")
-	seedUserContactPush(t, f, "bob", "outlook")
+	id := seedUserContactPush(t, f, "alice", "carddav")
+	seedUserContactPush(t, f, "bob", "carddav")
 	done := make(chan error, 1)
 	go func() {
 		_, err := f.h.ProcessUserContactSyncOperations(t.Context(), "alice", 1)
@@ -1043,7 +1102,7 @@ func TestUserContactPushBlockedWriteReleasesLeaseAndRejectsChangedProfile(t *tes
 		t.Fatal("write did not finish", ctx.Err())
 	}
 	if err := f.h.userAccounts.WithUser(ctx, "alice", func(_ *config.AccountStore, db *storage.DB) error {
-		source, err := db.GetContactSource(ctx, "alice", id, "outlook", f.accounts["alice"].ID)
+		source, err := db.GetContactSource(ctx, "alice", id, "carddav", f.accounts["alice"].ID)
 		if err != nil {
 			return err
 		}
@@ -1061,6 +1120,11 @@ func TestUserContactPushBlockedWriteReleasesLeaseAndRejectsChangedProfile(t *tes
 }
 
 func TestUserContactPushGraphPreflightChecksAllPagesBeforeWriting(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail", "outlook") {
+		return
+	}
+
 	for _, outcome := range []string{"match", "ambiguous", "foreign-page", "repeated-page"} {
 		t.Run(outcome, func(t *testing.T) {
 			var mu sync.Mutex
@@ -1118,6 +1182,11 @@ func TestUserContactPushGraphPreflightChecksAllPagesBeforeWriting(t *testing.T) 
 }
 
 func TestUserContactPushMissingRemoteRecoveryDoesNotCreateTwice(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail", "outlook") {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		t.Run(provider, func(t *testing.T) {
 			var mu sync.Mutex
@@ -1219,6 +1288,11 @@ func TestUserContactPushMissingRemoteRecoveryDoesNotCreateTwice(t *testing.T) {
 }
 
 func TestUserContactPushGoogleConflictRefreshThrottleKeepsLastAttemptPending(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Method {

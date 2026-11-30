@@ -40,6 +40,11 @@ func TestSendOutlookGraphMessageIgnoresNonOutlook(t *testing.T) {
 }
 
 func TestSaveOutlookGraphDraftCreatesMIMEDraftAndCachesProviderID(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "outlook") {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -136,6 +141,11 @@ func TestSaveOutlookGraphDraftCreatesMIMEDraftAndCachesProviderID(t *testing.T) 
 }
 
 func TestSendOutlookGraphMessageUsesSendMailMIMEAndCachesSentID(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "outlook") {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {

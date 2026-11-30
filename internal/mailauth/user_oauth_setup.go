@@ -61,6 +61,10 @@ func (s *UserCredentials) WithMailboxSetup(ctx context.Context, owner string, fn
 // AccountAuthorizationURL is where an account of the provider signs in.
 // fullCalendar asks a Google account to let Gofer manage all its calendars.
 func (s *UserCredentials) AccountAuthorizationURL(provider, state string, fullCalendar bool) (string, error) {
+	if err := providers.AllowedProvider(provider); err != nil {
+		return "", err
+	}
+
 	switch provider {
 	case providers.ProviderGmail:
 		if s.codec.HasGoogleOAuth() {
@@ -120,6 +124,10 @@ func (s *UserCredentials) ExchangeMailboxCode(ctx context.Context, provider, cod
 // MailboxGrant identifies the mailbox a provider token belongs to, whether
 // the token came from a redirect code or a device sign-in.
 func (s *UserCredentials) MailboxGrant(ctx context.Context, provider string, token *oauth2.Token) (*models.CreateAccountRequest, *oauth2.Token, error) {
+	if err := providers.AllowedProvider(provider); err != nil {
+		return nil, nil, err
+	}
+
 	var req *models.CreateAccountRequest
 	var err error
 	switch provider {

@@ -23,6 +23,10 @@ func acceptedOwnedReply(t *testing.T, f *ownedReplyFixture, owner string) *UserC
 }
 
 func TestUserCalendarReplyFollowupGenerationsSurviveEvictionAndSupersedeOlderClaims(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newOwnedReplyFixture(t)
 	authority := acceptedOwnedReply(t, f, "alice")
 	future := time.Now().UTC().Add(24 * time.Hour)
@@ -77,6 +81,10 @@ func TestUserCalendarReplyFollowupGenerationsSurviveEvictionAndSupersedeOlderCla
 }
 
 func TestUserCalendarReplyFollowupMetadataRefreshPreservesOriginalCollection(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"display", "collection", "role", "nonce"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newOwnedReplyFixture(t)
@@ -129,6 +137,10 @@ func TestUserCalendarReplyFollowupMetadataRefreshPreservesOriginalCollection(t *
 }
 
 func TestUserCalendarReplyFollowupWriterWaitAndTriggerFaults(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"new-generation", "source", "calendar-password", "smtp-user", "nonce", "disabled", "deleting", "trigger-ignore", "trigger-state", "trigger-generation", "trigger-nonce"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newOwnedReplyFixture(t)

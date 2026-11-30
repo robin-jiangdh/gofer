@@ -13,6 +13,9 @@ import (
 func TestQueuedMessageBccByTransport(t *testing.T) {
 	for _, provider := range []string{"imap", "jmap"} {
 		t.Run(provider, func(t *testing.T) {
+			if provider == "jmap" && stage6cDisabledAccountEntry(t, provider) {
+				return
+			}
 			h, db := newAccountOwnershipTestHandler(t)
 			if _, err := db.Write().ExecContext(t.Context(), `UPDATE accounts SET provider=?, jmap_session_url='https://mail.example.test/.well-known/jmap' WHERE id='victim-account'`, provider); err != nil {
 				t.Fatal(err)

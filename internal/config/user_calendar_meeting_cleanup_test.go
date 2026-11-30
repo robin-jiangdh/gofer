@@ -59,6 +59,10 @@ func ownedCleanupFixture(t *testing.T, provider string, final, completed bool) (
 }
 
 func TestUserCalendarMeetingCleanupOwnsDeselectedPrincipalAndExactRows(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		t.Run(provider, func(t *testing.T) {
 			_, accounts, claims := ownedCleanupFixture(t, provider, false, false)
@@ -104,6 +108,10 @@ func TestUserCalendarMeetingCleanupOwnsDeselectedPrincipalAndExactRows(t *testin
 }
 
 func TestUserCalendarMeetingCleanupTransitionsAndAtomicRetention(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"gmail", "outlook-active", "outlook-pending", "outlook-completed"} {
 		t.Run(mode, func(t *testing.T) {
 			provider := "outlook"
@@ -191,6 +199,10 @@ func TestUserCalendarMeetingCleanupTransitionsAndAtomicRetention(t *testing.T) {
 }
 
 func TestUserCalendarMeetingCleanupWriterWaitRechecksAuthority(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"source", "draft", "nonce", "grant", "owner", "account", "principal"} {
 		t.Run(change, func(t *testing.T) {
 			system, accounts, claims := ownedCleanupFixture(t, "gmail", false, false)
@@ -271,6 +283,10 @@ func TestUserCalendarMeetingCleanupWriterWaitRechecksAuthority(t *testing.T) {
 }
 
 func TestUserCalendarMeetingCleanupRollsBackTriggerCorruption(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, fault := range []string{"ignore", "source", "draft", "nonce"} {
 		t.Run(fault, func(t *testing.T) {
 			_, accounts, claims := ownedCleanupFixture(t, "gmail", false, false)
@@ -295,6 +311,10 @@ func TestUserCalendarMeetingCleanupRollsBackTriggerCorruption(t *testing.T) {
 }
 
 func TestUserCalendarMeetingCleanupPruneRollsBackBothRowsAndOriginalTarget(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, fault := range []string{"draft-ignore", "reservation-ignore", "reservation-abort", "source", "original", "reinsert"} {
 		t.Run(fault, func(t *testing.T) {
 			_, accounts, claims := ownedCleanupFixture(t, "outlook", true, true)
@@ -346,6 +366,10 @@ func TestUserCalendarMeetingCleanupPruneRollsBackBothRowsAndOriginalTarget(t *te
 }
 
 func TestUserCalendarMeetingCleanupSavingTargetRechecksWriterWait(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, accounts, claims := ownedCleanupFixture(t, "outlook", true, false)
 	c := claims["alice"]
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -406,6 +430,10 @@ func TestUserCalendarMeetingCleanupSavingTargetRechecksWriterWait(t *testing.T) 
 }
 
 func TestUserCalendarMeetingCleanupRejectsSavingWithoutRemoteIdentity(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, accounts, claims := ownedCleanupFixture(t, "outlook", true, false)
 	if err := accounts.WithUser(t.Context(), "alice", func(_ *AccountStore, db *storage.DB) error {
 		_, err := db.Write().Exec(`UPDATE calendar_teams_drafts SET remote_id=''`)
@@ -419,6 +447,10 @@ func TestUserCalendarMeetingCleanupRejectsSavingWithoutRemoteIdentity(t *testing
 }
 
 func TestUserCalendarMeetingCleanupCursorFairnessSurvivesEvictionAndRefusesMutation(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		t.Run(provider, func(t *testing.T) {
 			_, accounts, sources := ownedMeetingFixture(t, provider)
@@ -481,6 +513,10 @@ func TestUserCalendarMeetingCleanupCursorFairnessSurvivesEvictionAndRefusesMutat
 }
 
 func TestUserCalendarMeetingCleanupDropsUnreservedRetainedDrafts(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		t.Run(provider, func(t *testing.T) {
 			_, accounts, sources := ownedMeetingFixture(t, provider)

@@ -21,6 +21,11 @@ import (
 // signs in through the default proxy, its contacts sync through the proxy it
 // chose, from whatever context, and stop when it connects directly.
 func TestSharedModeDAVGoesThroughTheAccountProxy(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	h, server := newSharedDAVAccountHandler(t)
 	useNetguardForLocalDAV(t)
 	host := strings.TrimPrefix(server.URL, "http://")

@@ -10,6 +10,10 @@ import (
 )
 
 func TestUserCalendarResponseClaimPublicationNonceAndEviction(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"none", "replacement", "trigger-replacement", "wrong-response", "series"} {
 		t.Run(change, func(t *testing.T) {
 			_, _, accounts, _ := newCalendarControlFixture(t)
@@ -89,6 +93,10 @@ func TestUserCalendarResponseClaimPublicationNonceAndEviction(t *testing.T) {
 }
 
 func TestUserCalendarResponseClaimWriterWaitRejectsReplacedNonce(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, _, accounts, _ := newCalendarControlFixture(t)
 	seedCalendarSyncEvents(t, accounts)
 	snapshot, err := accounts.SnapshotCalendarEvent(t.Context(), "alice", "same-event")
@@ -151,6 +159,10 @@ func TestUserCalendarResponseClaimWriterWaitRejectsReplacedNonce(t *testing.T) {
 }
 
 func TestUserCalendarResponseClaimReleaseKeepsDurableReply(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newOwnedReplyFixture(t)
 	_ = f.queue(t, "alice")
 	if err := f.accounts.ReleaseCalendarResponse(t.Context(), f.claims["alice"]); !errors.Is(err, storage.ErrCalendarResponsePending) {

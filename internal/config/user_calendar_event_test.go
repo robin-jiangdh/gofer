@@ -11,6 +11,10 @@ import (
 )
 
 func TestUserCalendarSourceSnapshotDerivesAccountPreservesDisplayAndEviction(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	system, routing, accounts, owners := newCalendarControlFixture(t)
 	if err := accounts.WithUser(t.Context(), "alice", func(_ *AccountStore, db *storage.DB) error {
 		_, err := db.Write().Exec(`UPDATE calendar_sources SET is_hidden=1 WHERE id='same-source'`)
@@ -78,6 +82,10 @@ func TestUserCalendarSourceSnapshotDerivesAccountPreservesDisplayAndEviction(t *
 }
 
 func TestUserCalendarSourceSnapshotRejectsChangedAuthority(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"deleted", "deselected", "remote", "access-role", "local-account", "dav-config", "central-account", "owner"} {
 		t.Run(change, func(t *testing.T) {
 			system, _, accounts, owners := newCalendarControlFixture(t)
@@ -126,6 +134,10 @@ func TestUserCalendarSourceSnapshotRejectsChangedAuthority(t *testing.T) {
 }
 
 func TestUserCalendarEventSnapshotOwnershipCopiesEvictionAndProgress(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	system, routing, accounts, owners := newCalendarControlFixture(t)
 	seedCalendarSyncEvents(t, accounts)
 	snapshot, err := accounts.SnapshotCalendarEvent(t.Context(), "alice", "same-event")
@@ -189,6 +201,10 @@ func TestUserCalendarEventSnapshotOwnershipCopiesEvictionAndProgress(t *testing.
 }
 
 func TestUserCalendarEventSnapshotRejectsLateChanges(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"content-same-version", "time", "tombstone", "deselected", "remote-source", "dav-config", "account-email", "central-account", "owner-disabled"} {
 		t.Run(change, func(t *testing.T) {
 			system, _, accounts, owners := newCalendarControlFixture(t)

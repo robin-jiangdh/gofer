@@ -25,6 +25,11 @@ import (
 // A contact without an email address has no existing Google copy to look up
 // by address, so Gofer Sync creates one without searching first.
 func TestUserContactPushGoogleWithoutEmailCreatesWithoutSearching(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	var creates, updates, searches int
 	var mu sync.Mutex
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

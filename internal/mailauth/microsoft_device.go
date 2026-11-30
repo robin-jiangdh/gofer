@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"io"
 	"net/http"
 	"net/url"
@@ -61,6 +62,10 @@ func (m *Service) UsesMicrosoftDeviceCode() bool {
 // StartMicrosoftDeviceSignIn asks Microsoft for a user code and keeps the
 // device code under the account OAuth flow state that will consume it.
 func (m *Service) StartMicrosoftDeviceSignIn(ctx context.Context, state, userID, sessionToken string) (*MicrosoftDeviceSignIn, error) {
+	if err := providers.AllowedProvider(providers.ProviderOutlook); err != nil {
+		return nil, err
+	}
+
 	if !m.UsesMicrosoftDeviceCode() {
 		return nil, errors.New("microsoft device sign-in is not configured")
 	}
@@ -129,6 +134,10 @@ func (m *Service) MicrosoftDeviceSignIn(_ context.Context, state, userID, sessio
 // Early or overlapping polls report pending without contacting Microsoft, so
 // the browser's polling pace cannot exceed the interval Microsoft set.
 func (m *Service) PollMicrosoftDeviceSignIn(ctx context.Context, state, userID, sessionToken string) (*oauth2.Token, error) {
+	if err := providers.AllowedProvider(providers.ProviderOutlook); err != nil {
+		return nil, err
+	}
+
 	m.deviceMu.Lock()
 	key, flow, err := m.pendingMicrosoftDeviceFlow(state, userID, sessionToken)
 	if err != nil {

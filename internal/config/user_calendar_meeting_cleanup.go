@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"database/sql"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 
 	"github.com/cristianadrielbraun/gofer/internal/storage"
 )
@@ -29,6 +30,10 @@ func (c *UserCalendarMeetingCleanupSnapshot) FinalResult() storage.CalendarCreat
 func (c *UserCalendarMeetingCleanupSnapshot) Prune() bool { return c.cleanup.Prune() }
 
 func (s *UserAccountStore) NextCalendarMeetingCleanup(ctx context.Context, owner, account string) (*storage.CalendarMeetingCleanupCandidate, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	var candidate *storage.CalendarMeetingCleanupCandidate
 	err := s.WithAccountForUser(ctx, owner, account, func(_ *AccountStore, db *storage.DB) error {
 		var err error
@@ -39,6 +44,10 @@ func (s *UserAccountStore) NextCalendarMeetingCleanup(ctx context.Context, owner
 }
 
 func (s *UserAccountStore) SnapshotCalendarMeetingCleanup(ctx context.Context, owner, account, source, id string, prune bool) (*UserCalendarMeetingCleanupSnapshot, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	c := &UserCalendarMeetingCleanupSnapshot{repository: s}
 	err := s.WithAccountForUser(ctx, owner, account, func(_ *AccountStore, db *storage.DB) error {
 		var err error

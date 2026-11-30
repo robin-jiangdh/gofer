@@ -198,6 +198,11 @@ func TestCalendarGuestProvidersCreateUpdateCancel(t *testing.T) {
 }
 
 func TestCalendarGuestCalDAVSchedulingAndDurableFallback(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, automatic := range []bool{false, true} {
 		t.Run(fmt.Sprint(automatic), func(t *testing.T) {
 			h := calendarCreateFixture(t)

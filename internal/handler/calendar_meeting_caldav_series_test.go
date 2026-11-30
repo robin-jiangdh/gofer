@@ -28,6 +28,11 @@ func calendarMeetingEvent(component *ical.Component) ical.Event {
 // A CalDAV series meeting the organizer owns: Gofer writes the invitations
 // and cancellations for the whole series and for single dates itself.
 func TestCalendarCalDAVSeriesMeetingDatesAndSeries(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	h := calendarCreateFixture(t)
 	body, etag, writes, resource := "", `"v0"`, 0, ""
 	deleted := false
@@ -293,6 +298,11 @@ func TestCalendarCalDAVSeriesMeetingDatesAndSeries(t *testing.T) {
 // Guests' replies to a CalDAV series Gofer schedules: for the whole series, or
 // for one date, which gets its own event the first time.
 func TestCalendarCalDAVSeriesReplies(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	body := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:series-uid\r\nSEQUENCE:1\r\nDTSTAMP:20261001T000000Z\r\nDTSTART:20261002T070000Z\r\nDTEND:20261002T080000Z\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nSUMMARY:Planning\r\nORGANIZER;SCHEDULE-AGENT=CLIENT:mailto:one@example.com\r\nATTENDEE;PARTSTAT=NEEDS-ACTION;SCHEDULE-AGENT=CLIENT:mailto:guest@example.com\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 	etag, writes := `"v0"`, 0
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -16,6 +16,11 @@ import (
 )
 
 func TestUserCalendarResponseReservationRealGraphSequenceAndNoAmbiguousReplay(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"confirmed", "acknowledged-readback-failed", "definite-rejection-after-refresh", "reconnected-before-reservation"} {
 		t.Run(mode, func(t *testing.T) {
 			var gets, posts, refreshes atomic.Int32

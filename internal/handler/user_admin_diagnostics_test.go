@@ -36,9 +36,9 @@ func (w *diagnosticBrowserWriter) Write(data []byte) (int, error) {
 	return w.ResponseRecorder.Write(data)
 }
 
-func newOwnedAdminDiagnosticFixture(t *testing.T) *ownedAdminDiagnosticFixture {
+func newOwnedAdminDiagnosticFixture(t *testing.T, contactFixture ...*userContactPushFixture) *ownedAdminDiagnosticFixture {
 	t.Helper()
-	f := &ownedAdminDiagnosticFixture{userContactPushFixture: newOwnedMessageContentFixture(t)}
+	f := &ownedAdminDiagnosticFixture{userContactPushFixture: newOwnedMessageContentFixture(t, contactFixture...)}
 	f.h.userStorageContext = t.Context()
 	if _, err := f.system.Write().Exec(`INSERT INTO users(id,username,username_normalized,user_type,is_admin) VALUES('administrator','administrator','administrator','management',1),('unused','unused','unused','webmail',0)`); err != nil {
 		t.Fatal(err)

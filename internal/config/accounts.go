@@ -126,6 +126,13 @@ func (s *AccountStore) getConfig(ctx context.Context, accountID string, checkAll
 	if err != nil {
 		return nil, fmt.Errorf("query account config: %w", err)
 	}
+	// Local folders use this metadata for imports and folder management,
+	// without opening a mail-provider connection.
+	if cfg.Provider != providers.ProviderLocal {
+		if err := providers.AllowedProvider(cfg.Provider, cfg.IMAPHost, cfg.SMTPHost); err != nil {
+			return nil, err
+		}
+	}
 	// A mailbox the allowed mail lists stopped letting in doesn't connect,
 	// and only a connection needs its proxy: settings can still be read
 	// when the proxy can't.
@@ -212,6 +219,9 @@ func (s *AccountStore) GetEditData(ctx context.Context, accountID string) (*mode
 	if err != nil {
 		return nil, fmt.Errorf("query account edit data: %w", err)
 	}
+	if err := providers.AllowedProvider(data.Provider, data.IMAPHost, data.SMTPHost); err != nil {
+		return nil, err
+	}
 	data.EmailSyncEnabled = emailSyncEnabled == 1
 	data.SameSmtpAuth = data.SmtpUsername == "" || data.SmtpUsername == data.Username
 	userID, err := s.db.GetAccountUserID(ctx, accountID)
@@ -239,6 +249,10 @@ func (s *AccountStore) GetEditData(ctx context.Context, accountID string) (*mode
 }
 
 func (s *AccountStore) GetCalendarSyncConfig(ctx context.Context, userID, accountID string) (models.CalendarSyncConfig, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return models.CalendarSyncConfig{}, err
+	}
+
 	cfg := models.CalendarSyncConfig{AccountID: accountID, UserID: userID, CalDAVUseAccountCredentials: true}
 	err := s.db.Read().QueryRowContext(ctx, `
 		SELECT a.provider,
@@ -300,6 +314,10 @@ func (s *AccountStore) GetCalendarSyncConfig(ctx context.Context, userID, accoun
 
 // CalDAVPassword returns the separately configured CalDAV password, if any.
 func (s *AccountStore) CalDAVPassword(ctx context.Context, userID, accountID string) (string, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return "", err
+	}
+
 	var encrypted []byte
 	err := s.db.Read().QueryRowContext(ctx, `
 		SELECT encrypted_password FROM account_caldav_configs
@@ -327,6 +345,10 @@ func (s *AccountStore) SaveCalDAVConfig(ctx context.Context, userID, accountID, 
 }
 
 func (s *AccountStore) saveCalDAVConfig(ctx context.Context, userID, accountID, baseURL, username, password string, useAccountCredentials bool, guard func(*sql.Tx) error) error {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return err
+	}
+
 	tx, err := s.db.Write().BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -741,6 +763,9 @@ func (s *AccountStore) prepareAccountCreation(ctx context.Context, req *models.C
 	if req.Provider == "" {
 		req.Provider = "imap"
 	}
+	if err := providers.AllowedProvider(req.Provider, req.IMAPHost, req.SMTPHost); err != nil {
+		return err
+	}
 	if accountProviderUsesGraphMail(req.Provider) {
 		req.IMAPHost = ""
 		req.IMAPPort = 0
@@ -884,6 +909,25 @@ func (s *AccountStore) UpdateAccount(ctx context.Context, accountID string, req 
 }
 
 func (s *AccountStore) updateAccount(ctx context.Context, accountID, userID string, req *models.CreateAccountRequest) error {
+	provider, imapHost, smtpHost := req.Provider, req.IMAPHost, req.SMTPHost
+	var savedProvider, savedIMAP, savedSMTP string
+	if err := s.db.Read().QueryRowContext(ctx, `SELECT provider, imap_host, smtp_host FROM accounts WHERE id = ?`, accountID).Scan(&savedProvider, &savedIMAP, &savedSMTP); err != nil {
+		return err
+	}
+	if provider == "" {
+		provider = savedProvider
+	}
+	if imapHost == "" {
+		imapHost = savedIMAP
+	}
+	if smtpHost == "" {
+		smtpHost = savedSMTP
+	}
+
+	if err := providers.AllowedProvider(provider, imapHost, smtpHost); err != nil {
+		return err
+	}
+
 	if err := s.normalizeAccountMailTLSModes(ctx, req, false); err != nil {
 		return err
 	}
@@ -1224,6 +1268,10 @@ func (s *AccountStore) SetContactSyncEnabled(ctx context.Context, userID, accoun
 }
 
 func (s *AccountStore) SetCalendarSyncEnabled(ctx context.Context, userID, accountID string, enabled bool) error {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return err
+	}
+
 	value := 0
 	if enabled {
 		value = 1

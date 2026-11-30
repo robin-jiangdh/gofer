@@ -139,6 +139,11 @@ func queueAsIdentity(t *testing.T, h *Handler, accountID string, identity models
 }
 
 func TestGmailIdentitySendsThroughItsOwnServer(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	h, db, gmail := newGmailOutgoingTestHandler(t, "user@example.com")
 	server := newRecordingSMTPServer(t)

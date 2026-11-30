@@ -32,6 +32,10 @@ func ownedReplyRetryFixture(t *testing.T, confirmed bool) (*ownedReplyFixture, *
 }
 
 func TestUserCalendarReplyRetryExplicitRepairRetainsOriginalMessageAndNonce(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, confirmed := range []bool{false, true} {
 		t.Run(map[bool]string{false: "failed", true: "confirmed-ambiguous"}[confirmed], func(t *testing.T) {
 			f, control := ownedReplyRetryFixture(t, confirmed)
@@ -78,6 +82,10 @@ func TestUserCalendarReplyRetryExplicitRepairRetainsOriginalMessageAndNonce(t *t
 }
 
 func TestUserCalendarReplyRetryRejectsRetargetingAndHistoricalAdoption(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"principal", "base", "source", "sender", "uid", "resource", "nonce", "mime", "no-proof", "older-principal-unchanged", "older-principal-password", "wrong-confirmation"} {
 		t.Run(mode, func(t *testing.T) {
 			f, control := ownedReplyRetryFixture(t, false)
@@ -159,6 +167,10 @@ func TestUserCalendarReplyRetryRejectsRetargetingAndHistoricalAdoption(t *testin
 }
 
 func TestUserCalendarReplyRetryWriterWaitAndTriggerRollback(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"attempt", "event", "source", "smtp", "calendar", "nonce", "disabled", "deleting", "trigger-ignore", "trigger-payload", "trigger-mime", "trigger-nonce", "trigger-copy"} {
 		t.Run(mode, func(t *testing.T) {
 			f, control := ownedReplyRetryFixture(t, false)

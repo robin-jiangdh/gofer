@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"log"
 	"sync"
 	"time"
@@ -25,6 +26,10 @@ type calendarSyncRun struct {
 // StartCalendarSync is independent of the active browser tab and mail sync.
 // The persistent due time uses each owner's existing sync interval.
 func (h *Handler) StartCalendarSync(ctx context.Context) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return
+	}
+
 	h.calendarWorkerOnce.Do(func() {
 		go func() {
 			h.runCalendarSyncTick(ctx, time.Now())

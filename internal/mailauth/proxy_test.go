@@ -23,6 +23,10 @@ import (
 // request that carries the token it returns, whatever its context. An account
 // whose proxy can't be read gets no token at all.
 func TestAccountTokensGoThroughTheAccountProxy(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -94,6 +98,10 @@ func TestAccountTokensGoThroughTheAccountProxy(t *testing.T) {
 // Accounts in their owners' own databases: the refresh goes through the
 // account's proxy, and another owner's account stays direct.
 func TestUserCredentialTokensGoThroughTheAccountProxy(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	var refreshes atomic.Int32
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		refreshes.Add(1)
@@ -138,6 +146,10 @@ func TestUserCredentialTokensGoThroughTheAccountProxy(t *testing.T) {
 // Signing in an account being added redeems the code through its proxy and
 // binds the token to it, so the profile lookup that follows goes there too.
 func TestAccountCodeExchangeGoesThroughTheChosenProxy(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	tokens := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"access_token":"new-account-token","token_type":"Bearer","expires_in":3600}`))

@@ -61,6 +61,10 @@ func TestRefreshTokenForScopesClassifiesPermanentAndTemporaryFailures(t *testing
 }
 
 func TestGmailRefreshUsesEncryptedMigratedCredential(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -115,6 +119,10 @@ func TestGmailRefreshUsesEncryptedMigratedCredential(t *testing.T) {
 }
 
 func TestGoogleCalendarTokenRequiresCalendarScope(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -152,6 +160,10 @@ func TestGoogleCalendarTokenRequiresCalendarScope(t *testing.T) {
 }
 
 func TestMicrosoftGraphContactsTokenUsesGraphScopeAndPreservesCachedAccessToken(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -220,6 +232,10 @@ func TestMicrosoftGraphContactsTokenUsesGraphScopeAndPreservesCachedAccessToken(
 }
 
 func TestMicrosoftGraphCalendarTokenUsesCalendarScopeAndPreservesCachedAccessToken(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -251,6 +267,10 @@ func TestMicrosoftGraphCalendarTokenUsesCalendarScopeAndPreservesCachedAccessTok
 }
 
 func TestMicrosoftGraphMailTokenUsesGraphMailSendAndMailboxSettingsScopesAndPreservesCachedAccessToken(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -328,6 +348,10 @@ func TestMicrosoftGraphMailTokenUsesGraphMailSendAndMailboxSettingsScopesAndPres
 }
 
 func TestMicrosoftGraphMailTokenUsesFreshCachedGraphAccessToken(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -359,6 +383,10 @@ func TestMicrosoftGraphMailTokenUsesFreshCachedGraphAccessToken(t *testing.T) {
 }
 
 func TestGetOAuthTokenForOutlookUsesGraphMailScopesAndPreservesStoredAccess(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -427,6 +455,10 @@ func TestGetOAuthTokenForOutlookUsesGraphMailScopesAndPreservesStoredAccess(t *t
 }
 
 func TestMicrosoftGraphContactsTokenRejectsNonOutlookAccount(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {

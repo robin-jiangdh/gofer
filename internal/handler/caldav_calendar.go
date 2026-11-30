@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"io"
 	"net"
 	"net/http"
@@ -167,6 +168,10 @@ func calDAVDiscoveryDomains(domain string) []string {
 }
 
 func discoverCalDAVCalendarsCandidates(ctx context.Context, candidates []string, username, password, userID, accountID string, create *davCreate) ([]storage.CalendarSource, string, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, "", err
+	}
+
 	var lastErr error
 	for _, candidate := range candidates {
 		if err := ctx.Err(); err != nil {
@@ -210,6 +215,10 @@ func calDAVWellKnownURL(baseURL string) string {
 // calendar home with nothing in it has no calendars yet, which isn't an
 // error, so one can be created there.
 func discoverCalDAVCalendars(ctx context.Context, rawBaseURL, username, password, userID, accountID string, create *davCreate) ([]storage.CalendarSource, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	baseURL, err := normalizeCalDAVBaseURL(rawBaseURL)
 	if err != nil {
 		return nil, err

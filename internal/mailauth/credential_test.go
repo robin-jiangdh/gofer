@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -264,11 +265,21 @@ func TestOAuthCredentialsAreExactPerMailboxAndContextBound(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	if token, err := manager.GetOAuthTokenForAccount(ctx, "gmail-one"); err != nil || token != "access-one" {
+	if token, err := manager.GetOAuthTokenForAccount(ctx, "gmail-one"); !errors.Is(err, providers.ErrProviderDisabled) || token != "" {
 		t.Fatalf("gmail-one token = %q, %v", token, err)
 	}
-	if token, err := manager.GetOAuthTokenForAccount(ctx, "gmail-two"); err != nil || token != "access-two" {
+	if token, err := manager.GetOAuthTokenForAccount(ctx, "gmail-two"); !errors.Is(err, providers.ErrProviderDisabled) || token != "" {
 		t.Fatalf("gmail-two token = %q, %v", token, err)
+	}
+	for _, id := range []string{"gmail-one", "gmail-two"} {
+		record, err := manager.readOAuthTokenRecord(ctx, id, providers.OAuthGoogle)
+		want := "access-one"
+		if id == "gmail-two" {
+			want = "access-two"
+		}
+		if err != nil || record.AccessToken != want {
+			t.Fatalf("stored credential for %s=%s/%v", id, record.AccessToken, err)
+		}
 	}
 	var firstCiphertext, secondCiphertext []byte
 	if err := db.Read().QueryRow(`SELECT access_token_ciphertext FROM oauth_accounts WHERE account_id = 'gmail-one'`).Scan(&firstCiphertext); err != nil {
@@ -286,8 +297,8 @@ func TestOAuthCredentialsAreExactPerMailboxAndContextBound(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, accountID := range []string{"gmail-one", "gmail-two"} {
-		if token, err := manager.GetOAuthTokenForAccount(ctx, accountID); err == nil || token != "" || !strings.Contains(err.Error(), "authenticate mailbox credential") {
-			t.Fatalf("context-bound token for %s = %q, %v", accountID, token, err)
+		if record, err := manager.readOAuthTokenRecord(ctx, accountID, providers.OAuthGoogle); err == nil || record.AccessToken != "" || !strings.Contains(err.Error(), "authenticate mailbox credential") {
+			t.Fatalf("context-bound token for %s = %q, %v", accountID, record.AccessToken, err)
 		}
 	}
 

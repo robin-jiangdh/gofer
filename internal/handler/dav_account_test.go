@@ -72,6 +72,11 @@ func aliceDAVAccounts(t *testing.T, f *userContactPushFixture) []string {
 // created with the ones ticked, signing in with its own login, and edits
 // only its server, login and calendars.
 func TestCalendarOnlyAccount(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newUserContactPushFixture(t, "carddav", davAccountTestServer(t))
 	f.h.userAccountHooks = UserAccountHooks{Created: func(context.Context, string) error { return nil }}
 	form := url.Values{"service": {"calendar"}, "display_name": {"Home server"}, "server_url": {f.server.URL}, "username": {"dav-user"}, "password": {"wrong"}}
@@ -150,6 +155,11 @@ func davSelectedCalendar(data *models.EditAccountData) string {
 // A contacts-only account is created with the address books ticked and the
 // default one chosen, signing in with its own login.
 func TestContactsOnlyAccount(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "dav") {
+		return
+	}
+
 	f := newUserContactPushFixture(t, "carddav", davAccountTestServer(t))
 	f.h.userAccountHooks = UserAccountHooks{Created: func(context.Context, string) error { return nil }}
 	book := f.server.URL + "/books/family/"
@@ -187,6 +197,11 @@ func TestContactsOnlyAccount(t *testing.T) {
 // A login that is an address must be at an allowed domain, and is refused
 // before the server is asked; a plain username has no domain to check.
 func TestDAVAccountLoginKeepsToTheAllowedDomains(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "dav") {
+		return
+	}
+
 	asked := 0
 	dav := davAccountTestServer(t)
 	f := newUserContactPushFixture(t, "carddav", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -224,6 +239,11 @@ func TestDAVAccountLoginKeepsToTheAllowedDomains(t *testing.T) {
 // An account imported from a profile saves only with its password, which
 // starts it syncing with the calendars ticked in its dialog.
 func TestImportedCalendarOnlyAccountTakesItsPassword(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newUserContactPushFixture(t, "carddav", davAccountTestServer(t))
 	f.h.userAccountHooks = UserAccountHooks{Created: func(context.Context, string) error { return nil }}
 	home, club := f.server.URL+"/calendars/home/", f.server.URL+"/calendars/club/"

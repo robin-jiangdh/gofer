@@ -134,6 +134,11 @@ func (h *Handler) handleUserCreateAccount(w http.ResponseWriter, r *http.Request
 		return
 	}
 	req := accountRequestFromForm(r)
+	if err := providers.AllowedProvider(firstNonEmptyString(req.Provider, providers.ProviderIMAP), req.IMAPHost, req.SMTPHost); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	var ok bool
 	if r, ok = h.withProxyChoice(w, r); !ok {
 		return
@@ -190,6 +195,11 @@ func (h *Handler) handleUserUpdateAccount(w http.ResponseWriter, r *http.Request
 		return
 	}
 	req := accountRequestFromForm(r)
+	if err := providers.AllowedProvider(firstNonEmptyString(req.Provider, providers.ProviderIMAP), req.IMAPHost, req.SMTPHost); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	if req.Provider == "" {
 		req.Provider = existing.Provider
 	}
@@ -378,7 +388,7 @@ func userAccountError(w http.ResponseWriter, r *http.Request, err error) {
 		http.Error(w, i18n.T(r.Context(), "server.error.this_mailbox_is_already_connected_to_gofer"), http.StatusConflict)
 		return
 	}
-	if storage.IsMailAllowlistError(err) {
+	if errors.Is(err, providers.ErrProviderDisabled) || storage.IsMailAllowlistError(err) {
 		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
 		return
 	}

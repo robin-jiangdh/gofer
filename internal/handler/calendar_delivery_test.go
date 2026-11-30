@@ -47,6 +47,11 @@ func queueDeliveryTestNotification(t *testing.T, h *Handler, f *incomingDAVFixtu
 }
 
 func TestCalendarDeliveryStatusAndSafeRetry(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	h, f := calendarIncomingFixture(t)
 	id := queueDeliveryTestNotification(t, h, f, "v0")
 	endpoint := "/api/calendar/events/incoming-meeting/delivery"
@@ -110,6 +115,11 @@ func TestCalendarDeliveryStatusAndSafeRetry(t *testing.T) {
 }
 
 func TestCalendarDeliveryCannotExposeOrRetryUnrelatedMail(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	h, f := calendarIncomingFixture(t)
 	id := queueDeliveryTestNotification(t, h, f, "v0")
 	endpoint := "/api/calendar/events/incoming-meeting/delivery"
@@ -158,6 +168,11 @@ func TestCalendarDeliveryCannotExposeOrRetryUnrelatedMail(t *testing.T) {
 }
 
 func TestCalendarDeliveryIncomingFeedback(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"unsigned", "verification unavailable", "calendar unavailable", "success"} {
 		t.Run(mode, func(t *testing.T) {
 			h, f := calendarIncomingFixture(t)
@@ -214,6 +229,11 @@ func TestCalendarDeliveryIncomingFeedback(t *testing.T) {
 }
 
 func TestCalendarDeliveryProviderManaged(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	h, _ := calendarIncomingFixture(t)
 	for _, tc := range []struct{ provider, label string }{{"gmail", "Google Calendar"}, {"outlook", "Microsoft Calendar"}} {
 		if _, err := h.db.Write().Exec(`UPDATE calendar_sources SET provider=? WHERE id='one-source'`, tc.provider); err != nil {

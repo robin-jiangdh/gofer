@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"database/sql"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"time"
 
 	"github.com/cristianadrielbraun/gofer/internal/storage"
@@ -20,6 +21,10 @@ func (c *UserCalendarSyncClaim) Window() (time.Time, time.Time)   { return c.cla
 func (c *UserCalendarSyncClaim) Attempt() int                     { return c.claim.Attempt() }
 
 func (s *UserAccountStore) StartCalendarSync(ctx context.Context, owner, account, source string, start, end time.Time) (*UserCalendarSyncClaim, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	c := &UserCalendarSyncClaim{repository: s}
 	err := s.WithAccountForUser(ctx, owner, account, func(_ *AccountStore, db *storage.DB) error {
 		var err error

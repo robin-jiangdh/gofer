@@ -238,6 +238,10 @@ func (o *SyncOrchestrator) pollAccountIfDue(ctx context.Context, account activeP
 }
 
 func (o *SyncOrchestrator) checkOutlookInbox(ctx context.Context, accountID string) (bool, error) {
+	if err := providers.AllowedProvider(providers.ProviderOutlook); err != nil {
+		return false, err
+	}
+
 	ctx = providerquota.Background(ctx)
 	graphTokens, ok := o.tokenProvider.(graphMailTokenProvider)
 	if !ok {
@@ -300,6 +304,10 @@ func (o *SyncOrchestrator) gmailAPIPollComplete(accountID string, pollErr error)
 }
 
 func (o *SyncOrchestrator) checkGmailAPIProfile(ctx context.Context, accountID string) (bool, string, error) {
+	if err := providers.AllowedProvider(providers.ProviderGmail); err != nil {
+		return false, "", err
+	}
+
 	ctx = providerquota.Background(ctx)
 	accountID = strings.TrimSpace(accountID)
 	if accountID == "" || o == nil || o.db == nil || o.tokenProvider == nil {

@@ -199,6 +199,11 @@ func newReplyDAVFixture(t *testing.T, mode, scope, dates string) *replyDAVFixtur
 }
 
 func TestCalDAVResponsePaths(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, scope := range []string{"event", "occurrence", "series"} {
 		for _, mode := range []string{"server", "fallback", "client", "no-addresses", "options-unsupported"} {
 			for _, answer := range []string{"accepted", "tentative", "declined"} {
@@ -244,6 +249,11 @@ func TestCalDAVResponsePaths(t *testing.T) {
 }
 
 func TestCalDAVResponseOccurrenceDates(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, kind := range []string{"timed", "all-day", "dst", "first", "moved"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newReplyDAVFixture(t, "server", "occurrence", kind)
@@ -277,6 +287,11 @@ func TestCalDAVResponseOccurrenceDates(t *testing.T) {
 }
 
 func TestCalDAVResponseGuards(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"stale", "foreign", "organizer", "duplicate", "delegated", "none", "options-fail", "cross-principal", "report-race", "race", "denied", "unconfirmed", "pending", "delivery-failed"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newReplyDAVFixture(t, mode, "occurrence", "timed")
@@ -304,6 +319,11 @@ func TestCalDAVResponseGuards(t *testing.T) {
 }
 
 func TestCalDAVReplyIdentityAndTimezoneFallback(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"server", "fallback", "client"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newReplyDAVFixture(t, mode, "series", "dst")

@@ -79,6 +79,11 @@ func seedGmailAPIMessage(t *testing.T, ctx context.Context, db *storage.DB, fold
 }
 
 func TestGmailAPIMutationUsesProviderMessageIDAndLabels(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	h, db := newGmailAPITestHandler(t, ctx)
 	msgID := seedGmailAPIMessage(t, ctx, db, []storage.UpsertFolderInput{
@@ -140,6 +145,11 @@ func TestGmailAPIMutationUsesProviderMessageIDAndLabels(t *testing.T) {
 }
 
 func TestGmailAPIBodyFetchUsesProviderMessageID(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	h, db := newGmailAPITestHandler(t, ctx)
 	msgID := seedGmailAPIMessage(t, ctx, db, []storage.UpsertFolderInput{
@@ -187,6 +197,11 @@ func TestGmailAPIBodyFetchUsesProviderMessageID(t *testing.T) {
 }
 
 func TestGmailAPIAttachmentFetchMaterializesProviderAttachment(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	h, db := newGmailAPITestHandler(t, ctx)
 	msgID := seedGmailAPIMessage(t, ctx, db, []storage.UpsertFolderInput{
@@ -247,6 +262,11 @@ func TestGmailAPIAttachmentFetchMaterializesProviderAttachment(t *testing.T) {
 }
 
 func TestSaveGmailAPIDraftCreatesMIMEDraftAndCachesProviderMessageID(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	h, db := newGmailAPITestHandler(t, ctx)
 	if err := db.UpsertFolders(ctx, []storage.UpsertFolderInput{{ID: "acc_drafts", AccountID: "acc", RemoteID: "[Gmail]/Drafts", ProviderRemoteID: "DRAFT", Name: "Drafts", Role: "drafts", Selectable: true}}); err != nil {
@@ -327,6 +347,11 @@ func TestSaveGmailAPIDraftCreatesMIMEDraftAndCachesProviderMessageID(t *testing.
 }
 
 func TestSendGmailAPIMessageUsesRawMIMEAndCachesSentID(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	h, db := newGmailAPITestHandler(t, ctx)
 	if err := db.UpsertFolders(ctx, []storage.UpsertFolderInput{{ID: "acc_sent", AccountID: "acc", RemoteID: "[Gmail]/Sent Mail", ProviderRemoteID: "SENT", Name: "Sent", Role: "sent", Selectable: true}}); err != nil {
@@ -401,6 +426,11 @@ func containsString(values []string, needle string) bool {
 // Gmail turns down a whole batchModify when one id is bad; the changes then
 // go one by one, so the good ones still land.
 func TestGmailRefusedBatchFallsBackToSingleChanges(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	h, db := newGmailAPITestHandler(t, ctx)
 	if err := db.UpsertFolders(ctx, []storage.UpsertFolderInput{

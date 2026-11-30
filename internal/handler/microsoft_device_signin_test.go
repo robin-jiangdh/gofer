@@ -60,6 +60,11 @@ func (f *userOAuthFixture) devicePoll(t *testing.T, owner, state string) map[str
 }
 
 func TestUserMicrosoftDeviceSignInConnectsMailbox(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMicrosoftDeviceDisabled(t) {
+		return
+	}
+
 	f := newMicrosoftDeviceFixture(t)
 	state := f.start(t, "alice", "outlook", "add")
 
@@ -101,6 +106,11 @@ func TestUserMicrosoftDeviceSignInConnectsMailbox(t *testing.T) {
 }
 
 func TestUserMicrosoftDeviceSignInReconnectKeepsAccount(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMicrosoftDeviceDisabled(t) {
+		return
+	}
+
 	f := newMicrosoftDeviceFixture(t)
 	if result := f.devicePoll(t, "alice", f.start(t, "alice", "outlook", "add")); result["status"] != "done" {
 		t.Fatalf("add: %v", result)
@@ -116,6 +126,11 @@ func TestUserMicrosoftDeviceSignInReconnectKeepsAccount(t *testing.T) {
 }
 
 func TestUserMicrosoftAuthorizeRedirectsToDevicePage(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMicrosoftDeviceDisabled(t) {
+		return
+	}
+
 	f := newMicrosoftDeviceFixture(t)
 	path := "/api/accounts/oauth2/authorize"
 	form := url.Values{"provider": {"outlook"}, "flow_action": {"add"}, auth.CSRFFormFieldName: {csrfProofForSession(t, f.h.auth, f.sessions["alice"].Token, path)}}

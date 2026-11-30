@@ -337,6 +337,20 @@ type oauthTokenRecord struct {
 }
 
 func (m *Manager) oauthTokenForAccount(ctx context.Context, accountID, oauthProvider string) (oauthTokenRecord, error) {
+	provider := providers.ProviderGmail
+	if oauthProvider == providers.OAuthMicrosoft {
+		provider = providers.ProviderOutlook
+	}
+	if err := providers.AllowedProvider(provider); err != nil {
+		return oauthTokenRecord{}, err
+	}
+
+	return m.readOAuthTokenRecord(ctx, accountID, oauthProvider)
+}
+
+// readOAuthTokenRecord reads retained credential storage without enabling a
+// provider. Runtime callers enter through oauthTokenForAccount above.
+func (m *Manager) readOAuthTokenRecord(ctx context.Context, accountID, oauthProvider string) (oauthTokenRecord, error) {
 	var record oauthTokenRecord
 	var accessCiphertext, refreshCiphertext []byte
 	var keyVersion sql.NullInt64

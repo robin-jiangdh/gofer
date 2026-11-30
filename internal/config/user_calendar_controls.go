@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"database/sql"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 
 	"github.com/cristianadrielbraun/gofer/internal/storage"
 )
@@ -24,6 +25,10 @@ func (s *UserAccountStore) calendarControlGuard(ctx context.Context, owner strin
 }
 
 func (s *UserAccountStore) SetCalendarSourcesSelected(ctx context.Context, owner, accountID string, ids []string) error {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return err
+	}
+
 	ids = append([]string(nil), ids...)
 	return s.WithAccountForUser(ctx, owner, accountID, func(_ *AccountStore, db *storage.DB) error {
 		return db.SetUserCalendarSourceSelection(ctx, owner, accountID, ids, s.calendarControlGuard(ctx, owner))
@@ -31,6 +36,10 @@ func (s *UserAccountStore) SetCalendarSourcesSelected(ctx context.Context, owner
 }
 
 func (s *UserAccountStore) SetCalendarSourceVisible(ctx context.Context, owner, sourceID string, visible bool) error {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return err
+	}
+
 	return s.WithUser(ctx, owner, func(_ *AccountStore, db *storage.DB) error {
 		return db.SetUserCalendarSourceVisibility(ctx, owner, sourceID, visible, s.calendarControlGuard(ctx, owner))
 	})
@@ -39,12 +48,20 @@ func (s *UserAccountStore) SetCalendarSourceVisible(ctx context.Context, owner, 
 // SetCalendarSourceColor saves a color picked for one of the owner's synced
 // calendars; see storage.CalendarColorChange.
 func (s *UserAccountStore) SetCalendarSourceColor(ctx context.Context, owner, sourceID string, change storage.CalendarColorChange) error {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return err
+	}
+
 	return s.WithUser(ctx, owner, func(_ *AccountStore, db *storage.DB) error {
 		return db.SetUserCalendarSourceColor(ctx, owner, sourceID, change, s.calendarControlGuard(ctx, owner))
 	})
 }
 
 func (s *UserAccountStore) SetCalendarServiceEnabled(ctx context.Context, owner, accountID string, enabled bool) error {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return err
+	}
+
 	return s.WithAccountForUser(ctx, owner, accountID, func(_ *AccountStore, db *storage.DB) error {
 		return db.SetUserCalendarServiceEnabled(ctx, owner, accountID, enabled, s.calendarControlGuard(ctx, owner))
 	})

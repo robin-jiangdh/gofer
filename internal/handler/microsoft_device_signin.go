@@ -31,6 +31,11 @@ type microsoftDeviceSignIns interface {
 }
 
 func (h *Handler) handleMicrosoftDeviceSignInPage(w http.ResponseWriter, r *http.Request) {
+	if err := providers.AllowedProvider(providers.ProviderOutlook); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	if h.mailCredentials() == nil || !h.mailCredentials().UsesMicrosoftDeviceCode() {
 		http.NotFound(w, r)
 		return
@@ -39,6 +44,11 @@ func (h *Handler) handleMicrosoftDeviceSignInPage(w http.ResponseWriter, r *http
 }
 
 func (h *Handler) handleMicrosoftDeviceSignInPoll(w http.ResponseWriter, r *http.Request) {
+	if err := providers.AllowedProvider(providers.ProviderOutlook); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	if h.mailCredentials() == nil || !h.mailCredentials().UsesMicrosoftDeviceCode() {
 		http.NotFound(w, r)
 		return
@@ -49,6 +59,11 @@ func (h *Handler) handleMicrosoftDeviceSignInPoll(w http.ResponseWriter, r *http
 }
 
 func (h *Handler) handleUserMicrosoftDeviceSignInPage(w http.ResponseWriter, r *http.Request) {
+	if err := providers.AllowedProvider(providers.ProviderOutlook); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	if !h.userCredentials.UsesMicrosoftDeviceCode() {
 		http.NotFound(w, r)
 		return
@@ -57,6 +72,11 @@ func (h *Handler) handleUserMicrosoftDeviceSignInPage(w http.ResponseWriter, r *
 }
 
 func (h *Handler) handleUserMicrosoftDeviceSignInPoll(w http.ResponseWriter, r *http.Request) {
+	if err := providers.AllowedProvider(providers.ProviderOutlook); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	if !h.userCredentials.UsesMicrosoftDeviceCode() {
 		http.NotFound(w, r)
 		return

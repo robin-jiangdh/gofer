@@ -145,7 +145,7 @@ type gmailAPIMetadataLimiter struct {
 }
 
 func gmailAPIMailEnabled() bool {
-	return true
+	return providers.AllowedProvider(providers.ProviderGmail) == nil
 }
 
 func (o *SyncOrchestrator) shouldUseGmailAPIMail(cfg *models.AccountConfig) bool {
@@ -156,6 +156,10 @@ func (o *SyncOrchestrator) shouldUseGmailAPIMail(cfg *models.AccountConfig) bool
 }
 
 func (o *SyncOrchestrator) syncGmailAPIAccount(ctx context.Context, accountID string, includeIDLEFolders bool) error {
+	if err := providers.AllowedProvider(providers.ProviderGmail); err != nil {
+		return err
+	}
+
 	token, err := o.tokenProvider.GetOAuthTokenForAccount(ctx, accountID)
 	if err != nil {
 		return err
@@ -210,6 +214,10 @@ func (o *SyncOrchestrator) syncGmailAPIAccount(ctx context.Context, accountID st
 }
 
 func (o *SyncOrchestrator) repairGmailAPIAccount(ctx context.Context, accountID string) error {
+	if err := providers.AllowedProvider(providers.ProviderGmail); err != nil {
+		return err
+	}
+
 	ctx = providerquota.Background(ctx)
 	if o.imapScope == nil && !o.db.IsEmailSyncEnabled(ctx, accountID) {
 		return nil

@@ -13,6 +13,10 @@ import (
 )
 
 func TestUserMailboxAuthorizationPurposeAndOwnRefresh(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	var calls atomic.Int32
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -60,6 +64,10 @@ func TestUserMailboxAuthorizationPurposeAndOwnRefresh(t *testing.T) {
 }
 
 func TestUserMailboxAuthorizationRefreshRejectsReconnectAfterGateWait(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	var calls atomic.Int32
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1); http.Error(w, "unexpected", 500) }))
 	f.grant(t, "alice", "cached", "refresh", false, "https://mail.google.com/")

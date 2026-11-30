@@ -9,6 +9,10 @@ import (
 )
 
 func TestUserContactPullStatusBuiltinCreationAndLegacyNormalization(t *testing.T) {
+	if stage6cProviderDisabled(t, "gmail") {
+		return
+	}
+
 	for _, legacy := range []bool{false, true} {
 		t.Run(map[bool]string{false: "absent", true: "legacy"}[legacy], func(t *testing.T) {
 			_, _, accounts, owners := newServiceAccountFixture(t)

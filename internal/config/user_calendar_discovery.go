@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"database/sql"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 
 	"github.com/cristianadrielbraun/gofer/internal/storage"
 )
@@ -32,6 +33,10 @@ func (s *UserCalendarDiscoverySnapshot) WithProvider(provider string) (*UserCale
 }
 
 func (s *UserAccountStore) SnapshotCalendarDiscovery(ctx context.Context, owner, id string) (*UserCalendarDiscoverySnapshot, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	snapshot := &UserCalendarDiscoverySnapshot{repository: s}
 	err := s.WithAccountForUser(ctx, owner, id, func(_ *AccountStore, db *storage.DB) error {
 		var err error

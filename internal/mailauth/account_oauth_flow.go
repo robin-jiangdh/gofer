@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"strings"
 	"time"
 )
@@ -36,6 +37,10 @@ func accountOAuthFlowSecretHash(value string) string {
 }
 
 func (m *Manager) CreateAccountOAuthFlow(ctx context.Context, userID, sessionToken, provider string, formData map[string]string) (string, error) {
+	if err := providers.AllowedProvider(provider); err != nil {
+		return "", err
+	}
+
 	userID = strings.TrimSpace(userID)
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	if userID == "" || provider == "" {
@@ -73,6 +78,10 @@ func (m *Manager) CreateAccountOAuthFlow(ctx context.Context, userID, sessionTok
 }
 
 func (m *Manager) ConsumeAccountOAuthFlow(ctx context.Context, state, userID, sessionToken, provider string) (*AccountOAuthFlow, error) {
+	if err := providers.AllowedProvider(provider); err != nil {
+		return nil, err
+	}
+
 	state = strings.TrimSpace(state)
 	userID = strings.TrimSpace(userID)
 	provider = strings.ToLower(strings.TrimSpace(provider))

@@ -1,4 +1,6 @@
 {
+  "server.error.provider_disabled": "provedor desativado: apenas IMAP com uma única conta está habilitado",
+  "server.error.calendar_disabled": "calendário desativado: o calendário não está habilitado nesta versão",
   "about.field.branch": "Branch",
   "about.field.built_with": "Compilado com",
   "about.field.commit": "Commit",

@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"encoding/json"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 
 	"github.com/cristianadrielbraun/gofer/internal/calendar"
 	"github.com/cristianadrielbraun/gofer/internal/storage"
@@ -25,6 +26,10 @@ func (d *UserCalendarMeetingDraftSnapshot) Teams() storage.CalendarTeamsDraft { 
 // Account directory discovery precedes this local read. Listing neither opens
 // other owners' stores nor hands the consumer a draft mutation capability.
 func (s *UserAccountStore) ListCalendarMeetingCleanup(ctx context.Context, owner, account string, limit int) ([]storage.CalendarMeetingCleanupCandidate, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	if limit < 1 || limit > 16 {
 		return nil, storage.ErrCalendarCreateConflict
 	}

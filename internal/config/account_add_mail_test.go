@@ -20,6 +20,10 @@ func davAccountTestRequest(username string) *models.CreateAccountRequest {
 // Accounts with no mail have no address, so several fit side by side, and
 // they sign in to their server with the account's own login.
 func TestDAVAccountsHaveNoMailboxAndUseTheirLogin(t *testing.T) {
+	if stage6cProviderDisabled(t, "dav") {
+		return
+	}
+
 	_, _, accounts := newUserAccountTestStore(t)
 	first, err := accounts.CreateAccount(t.Context(), "alice", davAccountTestRequest("alice"))
 	if err != nil {
@@ -50,6 +54,10 @@ func TestDAVAccountsHaveNoMailboxAndUseTheirLogin(t *testing.T) {
 // Adding mail makes the account a mail account, while its calendars and
 // contacts keep the login they signed in with.
 func TestAddMailKeepsTheDAVLogin(t *testing.T) {
+	if stage6cProviderDisabled(t, "dav") {
+		return
+	}
+
 	_, _, accounts := newUserAccountTestStore(t)
 	account, err := accounts.CreateAccount(t.Context(), "alice", davAccountTestRequest("alice"))
 	if err != nil {
@@ -107,6 +115,10 @@ func TestAddMailKeepsTheDAVLogin(t *testing.T) {
 }
 
 func TestAddMailRefusesAMailboxAlreadyConnected(t *testing.T) {
+	if stage6cProviderDisabled(t, "dav") {
+		return
+	}
+
 	_, _, accounts := newUserAccountTestStore(t)
 	if _, err := accounts.CreateAccount(t.Context(), "alice", secureAccountStoreTestRequest("alice@example.com")); err != nil {
 		t.Fatal(err)
@@ -135,6 +147,10 @@ func TestAddMailRefusesAMailboxAlreadyConnected(t *testing.T) {
 // In open and personal mode an account with no mail gets its own ID, and
 // adding a mailbox to it keeps the login its calendars sign in with.
 func TestSharedStoreAddMail(t *testing.T) {
+	if stage6cProviderDisabled(t, "dav") {
+		return
+	}
+
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
 		t.Fatal(err)

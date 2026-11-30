@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"regexp"
 	"strconv"
 	"strings"
@@ -311,6 +312,8 @@ var serverTextPrefixes = []struct{ english, key string }{
 
 // serverTextKeys maps each English text serverText knows to its message.
 var serverTextKeys = map[string]string{
+	providers.ProviderDisabledMessage:                                                                         "server.error.provider_disabled",
+	providers.CalendarDisabledMessage:                                                                         "server.error.calendar_disabled",
 	"The provider requires consent again.":                                                                    "server.text.the_provider_requires_consent_again_2",
 	"The provider authorization is no longer valid.":                                                          "server.text.the_provider_authorization_is_no_longer_valid_2",
 	"The OAuth client configuration was rejected by the provider.":                                            "server.text.the_oauth_client_configuration_was_rejected_by_the_2",

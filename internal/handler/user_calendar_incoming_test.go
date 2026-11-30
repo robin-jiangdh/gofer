@@ -215,6 +215,11 @@ func (f *ownedIncomingFixture) event(t *testing.T, owner string) storage.Calenda
 }
 
 func TestUserCalendarIncomingNativeSignedOrderingAndIsolation(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := ownedIncomingCalendarFixture(t)
 	before := f.event(t, "bob")
 	stamp := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
@@ -257,6 +262,11 @@ func TestUserCalendarIncomingNativeSignedOrderingAndIsolation(t *testing.T) {
 }
 
 func TestUserCalendarIncomingNativeUnverifiedAndUncertainWrites(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"unsigned", "lost-confirmation", "conflict", "unconfirmed", "server-managed"} {
 		t.Run(mode, func(t *testing.T) {
 			f := ownedIncomingCalendarFixture(t)
@@ -295,6 +305,11 @@ func TestUserCalendarIncomingNativeUnverifiedAndUncertainWrites(t *testing.T) {
 }
 
 func TestUserCalendarIncomingRejectsChangesAcrossExternalWaits(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, stage := range []string{"dns", "read", "write", "publication"} {
 		for _, fault := range []string{"sender", "membership", "credentials", "event", "ambiguity", "reservation"} {
 			if (stage == "dns" || stage == "read") && fault == "reservation" {
@@ -375,6 +390,11 @@ func TestUserCalendarIncomingRejectsChangesAcrossExternalWaits(t *testing.T) {
 }
 
 func TestUserCalendarIncomingWorkerUsesRetryDeadline(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := ownedIncomingCalendarFixture(t)
 	c := f.seed(t, "ACCEPTED", time.Now().Add(-time.Hour), true)
 	f.afterWrite = func() { f.missingRead = true }
@@ -405,6 +425,11 @@ func TestUserCalendarIncomingWorkerUsesRetryDeadline(t *testing.T) {
 }
 
 func TestUserCalendarIncomingJoinsShutdownDuringAuthentication(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := ownedIncomingCalendarFixture(t)
 	c := f.seed(t, "ACCEPTED", time.Now().Add(-time.Hour), true)
 	started := make(chan struct{})

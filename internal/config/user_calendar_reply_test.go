@@ -66,6 +66,10 @@ func (f *ownedReplyFixture) queue(t *testing.T, owner string) string {
 	return id
 }
 func TestUserCalendarReplyProducerDurableIsolationAndNoSecrets(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newOwnedReplyFixture(t)
 	alice, bob := f.queue(t, "alice"), f.queue(t, "bob")
 	for owner, id := range map[string]string{"alice": alice, "bob": bob} {
@@ -100,6 +104,10 @@ func TestUserCalendarReplyProducerDurableIsolationAndNoSecrets(t *testing.T) {
 }
 
 func TestUserCalendarReplyProducerWriterWaitRechecksOriginalAuthority(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"event", "source", "smtp-tls", "smtp-user", "smtp-password", "disabled", "deleting", "nonce", "input-copy"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newOwnedReplyFixture(t)
@@ -189,6 +197,10 @@ func TestUserCalendarReplyProducerWriterWaitRechecksOriginalAuthority(t *testing
 }
 
 func TestUserCalendarReplyProducerTriggerFaultsRollbackBothRows(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"ignore-job", "rewrite-job", "rewrite-envelope", "rewrite-mime", "replace-nonce"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newOwnedReplyFixture(t)
@@ -230,6 +242,10 @@ func TestUserCalendarReplyProducerTriggerFaultsRollbackBothRows(t *testing.T) {
 }
 
 func TestUserCalendarReplyRestoredAuthorityRejectsReconfigurationAndTampering(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"event", "smtp-tls", "source", "nonce", "payload", "mime", "attempt", "legacy"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newOwnedReplyFixture(t)
@@ -277,6 +293,10 @@ func TestUserCalendarReplyRestoredAuthorityRejectsReconfigurationAndTampering(t 
 }
 
 func TestUserCalendarReplyFollowupSurvivesCacheRefreshAndSentCopyCleanup(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newOwnedReplyFixture(t)
 	id := f.queue(t, "alice")
 	if err := f.accounts.WithUser(t.Context(), "alice", func(_ *AccountStore, db *storage.DB) error {
@@ -305,6 +325,10 @@ func TestUserCalendarReplyFollowupSurvivesCacheRefreshAndSentCopyCleanup(t *test
 }
 
 func TestUserCalendarReplyProducerRejectsRetargetedInputs(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newOwnedReplyFixture(t)
 	for _, mode := range []string{"foreign-account", "foreign-sender", "foreign-resource", "version", "response", "scope", "self-email", "organizer", "event", "target", "scheduled", "transport"} {
 		t.Run(mode, func(t *testing.T) {
@@ -363,6 +387,10 @@ func TestUserCalendarReplyProducerRejectsRetargetedInputs(t *testing.T) {
 }
 
 func TestUserCalendarReplySMTPPasswordUsesCopiedState(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newOwnedReplyFixture(t)
 	account := f.claims["alice"].event.service.id
 	before, err := f.accounts.SnapshotServices(t.Context(), "alice", account)

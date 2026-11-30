@@ -183,6 +183,11 @@ func davNewChoices(found davAccountDiscovery) func(string) (bool, bool) {
 // calendar-only or contacts-only account and lists its calendars or address
 // books to choose from. Nothing is saved.
 func (h *Handler) handleFindDAVItems(w http.ResponseWriter, r *http.Request) {
+	if err := providers.AllowedProvider(providers.ProviderDAV); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	var saved *models.EditAccountData
 	owner, id := h.userID(r.Context()), r.PathValue("id")
 	// Signing in with the typed login goes through the account's proxy, or,
@@ -274,6 +279,11 @@ func davCreatedChoices(form davAccountForm, created string) func(string) (bool, 
 // CardDAV server. It signs in first, so nothing is saved for a server or login
 // that doesn't work, then saves the calendars or address books ticked.
 func (h *Handler) handleCreateDAVAccount(w http.ResponseWriter, r *http.Request) {
+	if err := providers.AllowedProvider(providers.ProviderDAV); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	r, ok := h.withProxyChoice(w, r)
 	if !ok {
 		return
@@ -336,6 +346,11 @@ func (h *Handler) handleCreateDAVAccount(w http.ResponseWriter, r *http.Request)
 // contacts-only account: its name, server and login, signing in with them
 // first, and the calendars or address books ticked.
 func (h *Handler) handleUpdateDAVAccount(w http.ResponseWriter, r *http.Request) {
+	if err := providers.AllowedProvider(providers.ProviderDAV); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	owner, id := h.userID(r.Context()), r.PathValue("id")
 	r, ok := h.withAccountProxyFor(w, r, id)
 	if !ok {

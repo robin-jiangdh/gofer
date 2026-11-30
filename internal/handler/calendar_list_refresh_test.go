@@ -128,6 +128,11 @@ func wantCalendarChoices(t *testing.T, step string, got map[string]calendarChoic
 // new one unticked, and keeps the other choices; a list that comes back
 // empty changes nothing.
 func TestUserCalendarListRefreshInTheBackground(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	api := &fakeCalendarListAPI{}
 	f := newUserContactPushFixture(t, "outlook", api)
 	previous := outlookGraphBaseURL
@@ -182,6 +187,11 @@ func TestUserCalendarListRefreshInTheBackground(t *testing.T) {
 // The shared store reads a Google account's calendar list again the same
 // way.
 func TestSharedCalendarListRefresh(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -237,6 +247,11 @@ func TestSharedCalendarListRefresh(t *testing.T) {
 // calendar made in Outlook shows up with its first event; more notifications
 // within the minute don't read it again.
 func TestOutlookCalendarNotificationReadsTheCalendarList(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	api := &fakeCalendarListAPI{}
 	f := newUserContactPushFixture(t, "outlook", api)
 	previous := outlookGraphBaseURL

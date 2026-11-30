@@ -1,4 +1,6 @@
 {
+  "server.error.provider_disabled": "provider disabled: only single-account IMAP is enabled",
+  "server.error.calendar_disabled": "calendar disabled: calendar is not enabled in this build",
   "about.field.branch": "Branch",
   "about.field.built_with": "Built with",
   "about.field.commit": "Commit",

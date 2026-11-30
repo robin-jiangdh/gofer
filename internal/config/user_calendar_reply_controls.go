@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"encoding/json"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 
 	"github.com/cristianadrielbraun/gofer/internal/storage"
 )
@@ -40,6 +41,10 @@ func calendarReplyControlNonce(job storage.CalendarReplyJob, account string) sto
 }
 
 func (s *UserAccountStore) SnapshotCalendarReplyControl(ctx context.Context, owner, id string) (*UserCalendarReplyControlSnapshot, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	var control *storage.UserCalendarReplyControlSnapshot
 	err := s.WithUser(ctx, owner, func(_ *AccountStore, db *storage.DB) error {
 		var err error

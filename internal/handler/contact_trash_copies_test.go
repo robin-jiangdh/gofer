@@ -29,34 +29,32 @@ func contactIDsRequest(t *testing.T, path string, ids ...string) *http.Request {
 // restoring it writes it back there.
 func TestSharedTrashDeletesCopiesAndRestoreWritesBack(t *testing.T) {
 	ctx := context.Background()
-	h, db := newGmailAPITestHandler(t, ctx)
+	h, db := newIMAPContactStoreTestHandler(t)
 	var creates, deletes int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/people:searchContacts":
-			_, _ = w.Write([]byte(`{"results":[]}`))
-		case r.Method == http.MethodPost && r.URL.Path == "/people:createContact":
+	useContactStoreDAV(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "REPORT":
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(207)
+			_, _ = io.WriteString(w, `<d:multistatus xmlns:d="DAV:"/>`)
+		case http.MethodPut:
 			creates++
-			_, _ = w.Write([]byte(`{"resourceName":"people/back","etag":"etag-2"}`))
-		case r.Method == http.MethodDelete && r.URL.Path == "/people/first:deleteContact":
+			w.Header().Set("ETag", "etag-1")
+			w.WriteHeader(http.StatusCreated)
+		case http.MethodDelete:
 			deletes++
-			_, _ = w.Write([]byte(`{}`))
+			w.WriteHeader(http.StatusNoContent)
 		default:
-			t.Errorf("unexpected request %s %s", r.Method, r.URL.String())
+			t.Errorf("unexpected CardDAV request %s %s", r.Method, r.URL)
 			http.Error(w, "unexpected", 400)
 		}
 	}))
-	defer server.Close()
-	previousBase := googlePeopleAPIBaseURL
-	googlePeopleAPIBaseURL = server.URL
-	t.Cleanup(func() { googlePeopleAPIBaseURL = previousBase })
 
-	id, _, err := db.UpsertSyncedContact(ctx, "default", "acc", "Ada Gmail", "ada@example.com")
+	id, _, err := db.UpsertSyncedContact(ctx, "default", "acc", "Ada Account", "ada@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.UpsertContactSource(ctx, storage.ContactSource{UserID: "default", ContactID: id, Provider: "gmail", AccountID: "acc", RemoteID: "people/first", Etag: "etag-1"}); err != nil {
+	if err := db.UpsertContactSource(ctx, storage.ContactSource{UserID: "default", ContactID: id, Provider: "carddav", AccountID: "acc", RemoteID: contactStoreTestBookURL + "first.vcf", Etag: "etag-1"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -79,7 +77,7 @@ func TestSharedTrashDeletesCopiesAndRestoreWritesBack(t *testing.T) {
 		t.Fatal("not in the Trash", inTrash, err)
 	}
 	if stored, err := db.ContactStoredIn(ctx, "default", "ada@example.com", "account:acc"); err != nil || stored {
-		t.Fatal("the Gmail copy stayed", stored, err)
+		t.Fatal("the account copy stayed", stored, err)
 	}
 
 	restore := httptest.NewRecorder()
@@ -101,27 +99,28 @@ func TestSharedTrashDeletesCopiesAndRestoreWritesBack(t *testing.T) {
 // home keeps it.
 func TestSharedDroppedSyncPlaceDeletesItsCopy(t *testing.T) {
 	ctx := context.Background()
-	h, db := newGmailAPITestHandler(t, ctx)
+	h, db := newIMAPContactStoreTestHandler(t)
 	deletes := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if r.Method == http.MethodDelete && r.URL.Path == "/people/copy:deleteContact" {
+	useContactStoreDAV(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "REPORT":
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(207)
+			_, _ = io.WriteString(w, `<d:multistatus xmlns:d="DAV:"/>`)
+		case http.MethodDelete:
 			deletes++
-			_, _ = w.Write([]byte(`{}`))
-			return
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected CardDAV request %s %s", r.Method, r.URL)
+			http.Error(w, "unexpected", 400)
 		}
-		_, _ = w.Write([]byte(`{}`))
 	}))
-	defer server.Close()
-	previousBase := googlePeopleAPIBaseURL
-	googlePeopleAPIBaseURL = server.URL
-	t.Cleanup(func() { googlePeopleAPIBaseURL = previousBase })
 
 	saved, err := db.SaveContact(ctx, "default", models.Contact{Name: "Ada Local", Email: "ada@example.com", StoredIn: "local", GoferSyncEnabled: true, SaveTargets: []string{"account:acc"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.UpsertContactSource(ctx, storage.ContactSource{UserID: "default", ContactID: saved.ID, Provider: "gmail", AccountID: "acc", RemoteID: "people/copy", Etag: "etag-1"}); err != nil {
+	if err := db.UpsertContactSource(ctx, storage.ContactSource{UserID: "default", ContactID: saved.ID, Provider: "carddav", AccountID: "acc", RemoteID: contactStoreTestBookURL + "copy.vcf", Etag: "etag-1"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -139,7 +138,7 @@ func TestSharedDroppedSyncPlaceDeletesItsCopy(t *testing.T) {
 		t.Fatal("the dropped place kept its copy", deletes)
 	}
 	if stored, err := db.ContactStoredIn(ctx, "default", "ada@example.com", "account:acc"); err != nil || stored {
-		t.Fatal("the Gmail copy stayed", stored, err)
+		t.Fatal("the account copy stayed", stored, err)
 	}
 	if stored, err := db.ContactStoredIn(ctx, "default", "ada@example.com", "local"); err != nil || !stored {
 		t.Fatal("the home lost its copy", stored, err)

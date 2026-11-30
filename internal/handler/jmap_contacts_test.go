@@ -217,6 +217,11 @@ func (f *jmapContactsTestServer) handler() http.Handler {
 }
 
 func TestJMAPContactSyncSetupAndPull(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "jmap") {
+		return
+	}
+
 	h, db := newAccountOwnershipTestHandler(t)
 	fake := &jmapContactsTestServer{password: "saved-secret"}
 	fake.set("s1", map[string]string{
@@ -343,6 +348,11 @@ func TestJMAPContactSyncSetupAndPull(t *testing.T) {
 }
 
 func TestUserJMAPContactPullPublishesToTheOwnersStore(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "jmap") {
+		return
+	}
+
 	fake := &jmapContactsTestServer{password: "synthetic"}
 	fake.set("s1", map[string]string{
 		"c1": `{"id": "c1", "addressBookIds": {"B1": true}, "name": {"full": "Ruth Okafor"}, "emails": {"e": {"address": "ruth@example.test"}}}`,
@@ -377,6 +387,11 @@ func TestUserJMAPContactPullPublishesToTheOwnersStore(t *testing.T) {
 }
 
 func TestJMAPContactPushAndDeleteForTheSharedStore(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "jmap") {
+		return
+	}
+
 	h, db := newAccountOwnershipTestHandler(t)
 	fake := &jmapContactsTestServer{password: "saved-secret"}
 	fake.set("s1", map[string]string{}, nil)
@@ -438,6 +453,11 @@ func TestJMAPContactPushAndDeleteForTheSharedStore(t *testing.T) {
 }
 
 func TestUserJMAPContactPushUpdatesAndDeletes(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "jmap") {
+		return
+	}
+
 	fake := &jmapContactsTestServer{password: "synthetic"}
 	fake.set("s1", map[string]string{}, nil)
 	f := newUserContactPushFixture(t, "jmap", fake.handler())
@@ -499,6 +519,11 @@ func TestUserJMAPContactPushUpdatesAndDeletes(t *testing.T) {
 // A JMAP account's contacts make an address book with AddressBook/set, and
 // discovery answers with it listed and named as the new one.
 func TestUserJMAPContactSetupCreatesAddressBook(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "jmap") {
+		return
+	}
+
 	fake := &jmapContactsTestServer{password: "synthetic"}
 	fake.set("s1", map[string]string{}, nil)
 	f := newUserContactPushFixture(t, "jmap", fake.handler())
@@ -525,6 +550,11 @@ func TestUserJMAPContactSetupCreatesAddressBook(t *testing.T) {
 // A JMAP account's Contacts step renames and deletes address books with
 // AddressBook/set, and a deleted one leaves the saved contact sync.
 func TestUserJMAPContactSetupRenamesAndDeletesAddressBooks(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "jmap") {
+		return
+	}
+
 	fake := &jmapContactsTestServer{password: "synthetic"}
 	fake.set("s1", map[string]string{}, nil)
 	f := newUserContactPushFixture(t, "jmap", fake.handler())

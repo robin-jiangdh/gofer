@@ -54,6 +54,10 @@ func calendarSyncInputs() []storage.CalendarEvent {
 }
 
 func TestUserCalendarSyncOwnedAtomicWindowAndEviction(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	system, _, accounts, owners := newCalendarControlFixture(t)
 	seedCalendarSyncEvents(t, accounts)
 	c := startCalendarSyncFor(t, accounts, "alice", owners["alice"].ID)
@@ -134,6 +138,10 @@ func TestUserCalendarSyncOwnedAtomicWindowAndEviction(t *testing.T) {
 }
 
 func TestUserCalendarSyncSupersededInvalidAndFailure(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, routing, accounts, owners := newCalendarControlFixture(t)
 	seedCalendarSyncEvents(t, accounts)
 	c := startCalendarSyncFor(t, accounts, "alice", owners["alice"].ID)
@@ -197,6 +205,10 @@ func TestUserCalendarSyncSupersededInvalidAndFailure(t *testing.T) {
 }
 
 func TestUserCalendarSyncWriterWaitRejectsChangedAuthorityAndCache(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"owner", "account", "connection", "caldav", "source", "selection", "event", "attempt", "authorization"} {
 		t.Run(change, func(t *testing.T) {
 			system, _, accounts, owners := newCalendarControlFixture(t)
@@ -280,6 +292,10 @@ func TestUserCalendarSyncWriterWaitRejectsChangedAuthorityAndCache(t *testing.T)
 }
 
 func TestUserCalendarSyncAtomicFaultsAndRetry(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, fault := range []string{"insert", "insert-ignore", "missing", "missing-ignore", "state", "state-ignore"} {
 		t.Run(fault, func(t *testing.T) {
 			_, _, accounts, owners := newCalendarControlFixture(t)
@@ -344,6 +360,10 @@ func TestUserCalendarSyncAtomicFaultsAndRetry(t *testing.T) {
 }
 
 func TestUserCalendarSyncCancellationWhileWaitingForWriter(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, operation := range []string{"start", "publish", "fail"} {
 		t.Run(operation, func(t *testing.T) {
 			_, _, accounts, owners := newCalendarControlFixture(t)
@@ -417,6 +437,10 @@ func TestUserCalendarSyncCancellationWhileWaitingForWriter(t *testing.T) {
 }
 
 func TestUserCalendarSyncStartRollsBackIgnoredAttempt(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, _, accounts, owners := newCalendarControlFixture(t)
 	if err := accounts.WithUser(t.Context(), "alice", func(_ *AccountStore, db *storage.DB) error {
 		_, err := db.Write().Exec(`CREATE TRIGGER ignore_start BEFORE UPDATE ON calendar_sync_state WHEN NEW.state='syncing' BEGIN SELECT RAISE(IGNORE); END`)

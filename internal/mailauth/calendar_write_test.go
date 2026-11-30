@@ -10,6 +10,10 @@ import (
 )
 
 func TestCalendarWriteGrantsAreExplicitAndReadAccessRemainsCompatible(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	db, err := storage.New(filepath.Join(t.TempDir(), "calendar-write.db"))
 	if err != nil {
 		t.Fatal(err)

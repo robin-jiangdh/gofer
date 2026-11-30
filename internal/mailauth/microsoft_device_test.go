@@ -115,6 +115,10 @@ func TestLoadConfigDefaultsToBuiltInMicrosoftClient(t *testing.T) {
 }
 
 func TestMicrosoftDeviceSignInWaitsThenReturnsGrant(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	server := newMicrosoftDeviceServer(t, "authorization_pending", "slow_down", "success")
 	m := newMicrosoftDeviceService(server)
 	ctx := context.Background()
@@ -166,6 +170,10 @@ func TestMicrosoftDeviceSignInWaitsThenReturnsGrant(t *testing.T) {
 }
 
 func TestMicrosoftDeviceSignInBelongsToItsSession(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	server := newMicrosoftDeviceServer(t, "success")
 	m := newMicrosoftDeviceService(server)
 	ctx := context.Background()
@@ -187,6 +195,10 @@ func TestMicrosoftDeviceSignInBelongsToItsSession(t *testing.T) {
 }
 
 func TestMicrosoftDeviceSignInEndsWhenDeclined(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	server := newMicrosoftDeviceServer(t, "authorization_declined")
 	m := newMicrosoftDeviceService(server)
 	ctx := context.Background()
@@ -202,6 +214,10 @@ func TestMicrosoftDeviceSignInEndsWhenDeclined(t *testing.T) {
 }
 
 func TestMicrosoftDeviceSignInRequiresDeviceMode(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	server := newMicrosoftDeviceServer(t, "success")
 	m := newMicrosoftDeviceService(server)
 	m.config.MicrosoftDeviceCode = false

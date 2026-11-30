@@ -3,7 +3,6 @@ package handler
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -19,12 +18,10 @@ import (
 	"github.com/cristianadrielbraun/gofer/internal/auth"
 	"github.com/cristianadrielbraun/gofer/internal/config"
 	"github.com/cristianadrielbraun/gofer/internal/mail"
-	"github.com/cristianadrielbraun/gofer/internal/mailauth"
 	"github.com/cristianadrielbraun/gofer/internal/models"
 	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"github.com/cristianadrielbraun/gofer/internal/storage"
 	"github.com/cristianadrielbraun/gofer/internal/store"
-	"golang.org/x/oauth2"
 )
 
 // A store operation writes an imported contact once to its one place, with
@@ -33,26 +30,23 @@ import (
 func TestUserContactStoreWritesOnceWithoutGoferSync(t *testing.T) {
 	var creates int
 	var mu sync.Mutex
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	useContactStoreDAV(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/people:searchContacts":
-			_, _ = w.Write([]byte(`{"results":[]}`))
-		case "/people:createContact":
-			creates++
-			_, _ = w.Write([]byte(`{"resourceName":"people/stored","etag":"v1"}`))
-		default:
-			http.Error(w, "unexpected provider path", 400)
+		if r.Method == "REPORT" {
+			w.WriteHeader(http.StatusMultiStatus)
+			_, _ = io.WriteString(w, `<d:multistatus xmlns:d="DAV:"/>`)
+			return
 		}
+		if r.Method != http.MethodPut {
+			t.Errorf("unexpected CardDAV request: %s", r.Method)
+			http.Error(w, "unexpected", 400)
+			return
+		}
+		creates++
+		w.Header().Set("ETag", "v1")
+		w.WriteHeader(http.StatusCreated)
 	}))
-	defer api.Close()
-	previous := http.DefaultTransport
-	target, _ := url.Parse(api.URL)
-	http.DefaultTransport = userContactPushTransport{base: previous, target: target}
-	defer func() { http.DefaultTransport = previous }()
-	allowLocalDAVServers(t)
 	system, err := storage.New(filepath.Join(t.TempDir(), "system.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -75,7 +69,7 @@ func TestUserContactStoreWritesOnceWithoutGoferSync(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	account, err := accounts.CreateAccount(t.Context(), "alice", providers.GmailAccountRequest("alice@example.com", "alice", "subject"))
+	account, err := accounts.CreateAccount(t.Context(), "alice", &models.CreateAccountRequest{Provider: "imap", EmailAddress: "alice@example.com", IMAPHost: "imap.example.test", SMTPHost: "smtp.example.test", Username: "alice", Password: "synthetic"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,16 +86,12 @@ func TestUserContactStoreWritesOnceWithoutGoferSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { cancel(); imap.Wait() }()
-	credentials, err := mailauth.NewUserCredentials(ctx, &mailauth.Config{GoogleClient: &oauth2.Config{ClientID: "client", Endpoint: oauth2.Endpoint{TokenURL: api.URL + "/token"}}}, routing, key)
-	if err != nil {
+	if err := accounts.WithAccountForUser(ctx, "alice", account.ID, func(local *config.AccountStore, _ *storage.DB) error {
+		return local.SaveContactSyncConfig(ctx, "alice", account.ID, contactStoreTestConfig(), "synthetic-contact-password")
+	}); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { cancel(); credentials.Wait() }()
-	expires := time.Now().Add(time.Hour)
-	if err := credentials.UpsertForUser(ctx, "alice", account.ID, "google", "subject", "access", "refresh", "Bearer", &expires, "https://www.googleapis.com/auth/contacts"); err != nil {
-		t.Fatal(err)
-	}
-	h := &Handler{userStorage: routing, userAccounts: accounts, userIMAP: imap, userCredentials: credentials}
+	h := &Handler{userStorage: routing, userAccounts: accounts, userIMAP: imap}
 
 	var profile string
 	if err := accounts.WithUser(ctx, "alice", func(_ *config.AccountStore, db *storage.DB) error {
@@ -142,11 +132,11 @@ func TestUserContactStoreWritesOnceWithoutGoferSync(t *testing.T) {
 		t.Fatal("store job writes", gotCreates)
 	}
 	if err := accounts.WithUser(ctx, "alice", func(_ *config.AccountStore, db *storage.DB) error {
-		source, err := db.GetContactSource(ctx, "alice", profile, "gmail", account.ID)
+		source, err := db.GetContactSource(ctx, "alice", profile, "carddav", account.ID)
 		if err != nil {
 			return err
 		}
-		if source == nil || source.RemoteID != "people/stored" {
+		if source == nil || !strings.HasPrefix(source.RemoteID, contactStoreTestBookURL) {
 			t.Fatal("store job kept no copy", source)
 		}
 		stored, err := db.ContactStoredIn(ctx, "alice", "stored@example.com", "account:"+account.ID)
@@ -176,29 +166,27 @@ func TestUserContactStoreWritesOnceWithoutGoferSync(t *testing.T) {
 // its place, Gofer Sync left off.
 func TestContactStoreOperationWritesOnceInSharedMode(t *testing.T) {
 	ctx := context.Background()
-	h, db := newGmailAPITestHandler(t, ctx)
+	h, db := newIMAPContactStoreTestHandler(t)
 	contact, err := db.SaveContact(ctx, "default", models.Contact{Name: "Stored Shared", Email: "shared-store@example.com", SaveTargets: []string{"local"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var creates int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/people:searchContacts":
-			_, _ = w.Write([]byte(`{"results":[]}`))
-		case r.Method == http.MethodPost && r.URL.Path == "/people:createContact":
+	useContactStoreDAV(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "REPORT":
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(207)
+			_, _ = io.WriteString(w, `<d:multistatus xmlns:d="DAV:"/>`)
+		case http.MethodPut:
 			creates++
-			_, _ = w.Write([]byte(`{"resourceName":"people/shared-stored","etag":"etag-1"}`))
+			w.Header().Set("ETag", "etag-1")
+			w.WriteHeader(http.StatusCreated)
 		default:
-			t.Errorf("unexpected request %s %s", r.Method, r.URL.String())
+			t.Errorf("unexpected CardDAV request %s %s", r.Method, r.URL)
 			http.Error(w, "unexpected", 400)
 		}
 	}))
-	defer server.Close()
-	previousBase := googlePeopleAPIBaseURL
-	googlePeopleAPIBaseURL = server.URL
-	t.Cleanup(func() { googlePeopleAPIBaseURL = previousBase })
 
 	id, err := db.EnqueueContactStoreOperation(ctx, "default", contact, "account:acc")
 	if err != nil || id == "" {
@@ -212,8 +200,8 @@ func TestContactStoreOperationWritesOnceInSharedMode(t *testing.T) {
 	if creates != 1 {
 		t.Fatal("store writes", creates)
 	}
-	source, err := db.GetContactSource(ctx, "default", contact.ID, providers.ProviderGmail, "acc")
-	if err != nil || source == nil || source.RemoteID != "people/shared-stored" {
+	source, err := db.GetContactSource(ctx, "default", contact.ID, providers.ProviderCardDAV, "acc")
+	if err != nil || source == nil || !strings.HasPrefix(source.RemoteID, contactStoreTestBookURL) {
 		t.Fatal("store kept no copy", source, err)
 	}
 	progress, err := db.ContactOperationProgress(ctx, "default", []string{id})
@@ -250,25 +238,23 @@ func sharedContactImportRequest(t *testing.T, fields map[string]string, wire str
 // there can be left as they are.
 func TestSharedContactImportStoresInAccount(t *testing.T) {
 	ctx := context.Background()
-	h, db := newGmailAPITestHandler(t, ctx)
+	h, db := newIMAPContactStoreTestHandler(t)
 	var creates int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/people:searchContacts":
-			_, _ = w.Write([]byte(`{"results":[]}`))
-		case r.Method == http.MethodPost && r.URL.Path == "/people:createContact":
+	useContactStoreDAV(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "REPORT":
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(207)
+			_, _ = io.WriteString(w, `<d:multistatus xmlns:d="DAV:"/>`)
+		case http.MethodPut:
 			creates++
-			_, _ = fmt.Fprintf(w, `{"resourceName":"people/imported-%d","etag":"etag-1"}`, creates)
+			w.Header().Set("ETag", "etag-1")
+			w.WriteHeader(http.StatusCreated)
 		default:
-			t.Errorf("unexpected request %s %s", r.Method, r.URL.String())
+			t.Errorf("unexpected CardDAV request %s %s", r.Method, r.URL)
 			http.Error(w, "unexpected", 400)
 		}
 	}))
-	defer server.Close()
-	previousBase := googlePeopleAPIBaseURL
-	googlePeopleAPIBaseURL = server.URL
-	t.Cleanup(func() { googlePeopleAPIBaseURL = previousBase })
 	wire := "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ada Example\r\nEMAIL:ada@example.com\r\nEND:VCARD\r\n" +
 		"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Bo Example\r\nEMAIL:bo@example.com\r\nEND:VCARD\r\n"
 
@@ -307,7 +293,7 @@ func TestSharedContactImportStoresInAccount(t *testing.T) {
 		}
 		// Both are new contacts on the account, imported; the Ada observed
 		// in Gofer Local is another contact, left as she was.
-		if profile.Origin != models.ContactOriginImported || profile.Home != "account:acc" {
+		if profile.Origin != models.ContactOriginImported || profile.Home != "book:main-book" {
 			t.Fatal("imported contact", email, profile.Origin, profile.Home)
 		}
 	}
@@ -359,25 +345,23 @@ func TestSharedContactImportStoresInAccount(t *testing.T) {
 // in Gofer Local.
 func TestSharedNewContactStoredInAccount(t *testing.T) {
 	ctx := context.Background()
-	h, db := newGmailAPITestHandler(t, ctx)
+	h, db := newIMAPContactStoreTestHandler(t)
 	var creates int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/people:searchContacts":
-			_, _ = w.Write([]byte(`{"results":[]}`))
-		case r.Method == http.MethodPost && r.URL.Path == "/people:createContact":
+	useContactStoreDAV(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "REPORT":
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(207)
+			_, _ = io.WriteString(w, `<d:multistatus xmlns:d="DAV:"/>`)
+		case http.MethodPut:
 			creates++
-			_, _ = w.Write([]byte(`{"resourceName":"people/new-home","etag":"etag-1"}`))
+			w.Header().Set("ETag", "etag-1")
+			w.WriteHeader(http.StatusCreated)
 		default:
-			t.Errorf("unexpected request %s %s", r.Method, r.URL.String())
+			t.Errorf("unexpected CardDAV request %s %s", r.Method, r.URL)
 			http.Error(w, "unexpected", 400)
 		}
 	}))
-	defer server.Close()
-	previousBase := googlePeopleAPIBaseURL
-	googlePeopleAPIBaseURL = server.URL
-	t.Cleanup(func() { googlePeopleAPIBaseURL = previousBase })
 
 	save := func(storedIn, email string) string {
 		form := url.Values{"name": {"New Home"}, "email": {email}, "stored_in": {storedIn}}
@@ -412,4 +396,45 @@ func TestSharedNewContactStoredInAccount(t *testing.T) {
 	if home := save("account:someone-else", "elsewhere@example.com"); home != "local" {
 		t.Fatal("foreign place home", home)
 	}
+}
+
+const contactStoreTestBookURL = "https://contacts.example.test/books/main/"
+
+func contactStoreTestConfig() models.ContactSyncConfig {
+	return models.ContactSyncConfig{Provider: "carddav", Enabled: true, BaseURL: "https://contacts.example.test/", Username: "contact-user", AddressBooks: []models.ContactAddressBook{{ID: "main-book", URL: contactStoreTestBookURL, Name: "Main", Default: true, Selected: true}}}
+}
+
+// useContactStoreDAV sends invented DAV requests directly to the fake handler,
+// so storage and queue tests need neither a listener nor a live service.
+func useContactStoreDAV(t *testing.T, handler http.Handler) {
+	t.Helper()
+	previous := cardDAVHTTPTransport
+	cardDAVHTTPTransport = calendarActionTransportFunc(func(r *http.Request) (*http.Response, error) {
+		if err := r.Context().Err(); err != nil {
+			return nil, err
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if err := r.Context().Err(); err != nil {
+			return nil, err
+		}
+		response := w.Result()
+		response.Request = r
+		return response, nil
+	})
+	t.Cleanup(func() { cardDAVHTTPTransport = previous })
+}
+
+func newIMAPContactStoreTestHandler(t *testing.T) (*Handler, *storage.DB) {
+	t.Helper()
+	h := newProfileTestHandler(t)
+	if _, err := h.db.Write().Exec(`INSERT INTO accounts(id,user_id,provider,email_address,imap_host,imap_port,imap_tls_mode,smtp_host,smtp_port,smtp_tls_mode,username,auth_method) VALUES('acc','default','imap','alex@example.test','imap.example.test',993,'tls','smtp.example.test',465,'tls','alex','plain')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.accountStore.SaveContactSyncConfig(t.Context(), "default", "acc", contactStoreTestConfig(), "synthetic-contact-password"); err != nil {
+		t.Fatal(err)
+	}
+	h.auth = auth.NewManager(&auth.Config{}, h.db)
+	h.syncer = mail.NewSyncOrchestrator(h.db, h.accountStore, nil, nil)
+	return h, h.db
 }

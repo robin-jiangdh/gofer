@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"net/http"
 	"strings"
 	"sync"
@@ -24,6 +25,10 @@ var ErrJMAPSyncUnavailable = errors.New("JMAP mail sync isn't available yet")
 // exact scheme, host and port; any other server the session, an API URL or a
 // redirect points to must be public and use HTTPS.
 func newJMAPAccountClient(cfg *models.AccountConfig, password string) (*jmap.Client, error) {
+	if err := providers.AllowedProvider(providers.ProviderJMAP); err != nil {
+		return nil, err
+	}
+
 	if cfg == nil || !strings.EqualFold(strings.TrimSpace(cfg.Provider), "jmap") {
 		return nil, errors.New("not a JMAP account")
 	}

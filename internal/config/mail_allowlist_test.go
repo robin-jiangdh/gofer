@@ -1,6 +1,8 @@
 package config
 
 import (
+	"errors"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"testing"
 
 	"github.com/cristianadrielbraun/gofer/internal/models"
@@ -27,7 +29,7 @@ func TestAccountsKeepToTheAllowedMailLists(t *testing.T) {
 	if _, err := store.CreateAccount(ctx, "default", secureAccountStoreTestRequest("ana@example.org")); !storage.IsMailAllowlistError(err) {
 		t.Fatal("account with an address outside the domains created:", err)
 	}
-	if _, err := store.CreateAccount(ctx, "default", &models.CreateAccountRequest{Provider: "gmail", EmailAddress: "ana@example.com", AuthMethod: "oauth2"}); !storage.IsMailAllowlistError(err) {
+	if _, err := store.CreateAccount(ctx, "default", &models.CreateAccountRequest{Provider: "gmail", EmailAddress: "ana@example.com", AuthMethod: "oauth2"}); !errors.Is(err, providers.ErrProviderDisabled) {
 		t.Fatal("Gmail account created while servers are limited:", err)
 	}
 	account, err := store.CreateAccount(ctx, "default", secureAccountStoreTestRequest("ana@example.com"))

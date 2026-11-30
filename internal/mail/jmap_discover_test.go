@@ -48,6 +48,10 @@ func allowJMAP(plaintext, private bool) JMAPEndpointPolicy {
 // A bare host is tried over HTTPS first; this server only speaks HTTP, so the
 // approved plain HTTP candidate is the one found.
 func TestDiscoverJMAPSessionFallsBackToApprovedHTTP(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	server := jmapMailServer(t, true, nil)
 	host := strings.TrimPrefix(server.URL, "http://")
 	candidates, err := autodiscover.JMAPSessionCandidates(context.Background(), "robin@example.test", host, nil)
@@ -64,6 +68,10 @@ func TestDiscoverJMAPSessionFallsBackToApprovedHTTP(t *testing.T) {
 }
 
 func TestDiscoverJMAPSessionNeverSendsPasswordOverUnapprovedHTTP(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	var hits atomic.Int32
 	server := jmapMailServer(t, true, &hits)
 	_, _, err := DiscoverJMAPSession(context.Background(), []string{server.URL + "/.well-known/jmap"}, "robin@example.test", "secret", allowJMAP(false, true))
@@ -77,6 +85,10 @@ func TestDiscoverJMAPSessionNeverSendsPasswordOverUnapprovedHTTP(t *testing.T) {
 }
 
 func TestDiscoverJMAPSessionExplainsBlockedPrivateAddress(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	server := jmapMailServer(t, true, nil)
 	_, _, err := DiscoverJMAPSession(context.Background(), []string{server.URL + "/.well-known/jmap"}, "robin@example.test", "secret", allowJMAP(true, false))
 	var failed *JMAPDiscoveryError
@@ -86,6 +98,10 @@ func TestDiscoverJMAPSessionExplainsBlockedPrivateAddress(t *testing.T) {
 }
 
 func TestDiscoverJMAPSessionStopsAtRejectedLogin(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	var laterHits atomic.Int32
 	first := jmapMailServer(t, true, nil)
 	later := jmapMailServer(t, true, &laterHits)
@@ -119,6 +135,10 @@ func jmapTokenServer(t *testing.T) *httptest.Server {
 }
 
 func TestDiscoverJMAPSessionUsesPasswordAsTokenWhenServerAsks(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	server := jmapTokenServer(t)
 	found, _, err := DiscoverJMAPSession(context.Background(), []string{server.URL + "/jmap/session"}, "robin@example.test", "tok-1", allowJMAP(true, true))
 	if err != nil || found != server.URL+"/jmap/session" {
@@ -127,6 +147,10 @@ func TestDiscoverJMAPSessionUsesPasswordAsTokenWhenServerAsks(t *testing.T) {
 }
 
 func TestDiscoverJMAPSessionAsksForTokenWhenPasswordIsRefused(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	server := jmapTokenServer(t)
 	_, _, err := DiscoverJMAPSession(context.Background(), []string{server.URL + "/jmap/session"}, "robin@example.test", "secret", allowJMAP(true, true))
 	if !errors.Is(err, ErrJMAPTokenRejected) || !strings.Contains(err.Error(), "server said: Invalid Authorization header, not bearer") {
@@ -135,6 +159,10 @@ func TestDiscoverJMAPSessionAsksForTokenWhenPasswordIsRefused(t *testing.T) {
 }
 
 func TestDiscoverJMAPSessionTrimsPastedToken(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	server := jmapTokenServer(t)
 	if _, _, err := DiscoverJMAPSession(context.Background(), []string{server.URL + "/jmap/session"}, "robin@example.test", " tok-1\n", allowJMAP(true, true)); err != nil {
 		t.Fatalf("DiscoverJMAPSession: %v", err)
@@ -142,6 +170,10 @@ func TestDiscoverJMAPSessionTrimsPastedToken(t *testing.T) {
 }
 
 func TestDiscoverJMAPSessionSkipsServerWithoutMail(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	noMail := jmapMailServer(t, false, nil)
 	withMail := jmapMailServer(t, true, nil)
 	found, _, err := DiscoverJMAPSession(context.Background(),
@@ -156,6 +188,10 @@ func TestDiscoverJMAPSessionSkipsServerWithoutMail(t *testing.T) {
 // are set, discovering it from its host and port alone with every endpoint
 // approved.
 func TestDiscoverJMAPSessionLiveServer(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	sessionURL := os.Getenv("GOFER_JMAP_TEST_URL")
 	user := os.Getenv("GOFER_JMAP_TEST_USER")
 	password := os.Getenv("GOFER_JMAP_TEST_PASSWORD")

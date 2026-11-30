@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/cristianadrielbraun/gofer/internal/auth"
+	"github.com/cristianadrielbraun/gofer/internal/config"
 	"github.com/cristianadrielbraun/gofer/internal/mail"
 	"github.com/cristianadrielbraun/gofer/internal/models"
 	"github.com/cristianadrielbraun/gofer/internal/storage"
@@ -356,11 +357,14 @@ func TestOwnedAdminSecurityAddsHTTPPlaintextException(t *testing.T) {
 // account is listed under the HTTP exception for its session URL's server,
 // and an HTTPS exception on the same host and port matches no IMAP account.
 func TestOwnedAdminSecurityListsJMAPAccounts(t *testing.T) {
-	f := newOwnedAdminDiagnosticFixture(t)
+	f := newOwnedAdminDiagnosticFixture(t, newIMAPContactPushFixture(t, http.NotFoundHandler()))
 	if _, err := f.system.Write().Exec(`UPDATE users SET status='active' WHERE id='bob'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.h.userAccounts.UpdateAccount(t.Context(), "alice", f.accounts["alice"].ID, &models.CreateAccountRequest{Provider: "jmap", EmailAddress: "robin@example.test", JMAPSessionURL: "http://jmap.lab.test:8080/.well-known/jmap", Username: "robin@example.test"}); err != nil {
+	if err := f.h.userAccounts.WithAccountForUser(t.Context(), "alice", f.accounts["alice"].ID, func(_ *config.AccountStore, db *storage.DB) error {
+		_, err := db.Write().Exec(`UPDATE accounts SET provider='jmap', email_address='robin@example.test', jmap_session_url='http://jmap.lab.test:8080/.well-known/jmap', username='robin@example.test' WHERE id=?`, f.accounts["alice"].ID)
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.h.userAccounts.UpdateAccount(t.Context(), "bob", f.accounts["bob"].ID, &models.CreateAccountRequest{Provider: "imap", EmailAddress: "sam@example.test", IMAPHost: "jmap.lab.test", IMAPPort: 8443, IMAPTLSMode: "tls", Username: "sam", AuthMethod: "plain"}); err != nil {

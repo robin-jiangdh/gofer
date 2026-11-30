@@ -15,6 +15,11 @@ import (
 )
 
 func TestUserCalendarReplyRetryNativePreflightAndOriginalSMTPMessage(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	host, port, calls, done := ownedReplySMTPServer(t, "250 accepted", nil)
 	f, id, davCalls := ownedReplyDeliveryFixture(t, host, port, nil)
 	var before storage.OutgoingSend
@@ -80,6 +85,11 @@ func TestUserCalendarReplyRetryNativePreflightAndOriginalSMTPMessage(t *testing.
 }
 
 func TestUserCalendarReplyRetryConfirmedResendAfterRealLostSMTPAcknowledgement(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	var firstMessage, secondMessage string
 	host, port, firstCalls, firstDone := ownedReplySMTPServer(t, "drop", func(body string) { firstMessage = body })
 	f, id, davCalls := ownedReplyDeliveryFixture(t, host, port, nil)
@@ -141,6 +151,11 @@ func TestUserCalendarReplyRetryConfirmedResendAfterRealLostSMTPAcknowledgement(t
 }
 
 func TestUserCalendarReplyRetryNativeRejectsChangedInvitationAndInFlightAuthority(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"version", "uid", "organizer", "self", "attempt", "nonce", "calendar", "smtp"} {
 		t.Run(mode, func(t *testing.T) {
 			api := newOwnedReplyFollowupAPI(t, "success")

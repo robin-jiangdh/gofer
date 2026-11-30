@@ -181,6 +181,9 @@ func (s *UserCredentials) withIdentity(ctx context.Context, owner, id string, wr
 		if err := query(ctx, `SELECT provider,provider_account_id,auth_method FROM accounts WHERE id=? AND user_id=? AND COALESCE(is_deleting,0)=0`, id, owner).Scan(&identity.provider, &identity.subject, &method); err != nil {
 			return err
 		}
+		if err := providers.AllowedProvider(identity.provider); err != nil {
+			return err
+		}
 		if method != "oauth2" || identity.subject == "" {
 			return errors.New("mailbox OAuth identity is unavailable")
 		}

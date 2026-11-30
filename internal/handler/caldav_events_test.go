@@ -146,6 +146,11 @@ func TestCalDAVReportRejectsCrossOriginRedirect(t *testing.T) {
 }
 
 func TestCalDAVCalendarRefreshPreservesCacheAndAccountScope(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, reuseMailbox := range []bool{false, true} {
 		t.Run(fmt.Sprintf("reuseMailbox=%t", reuseMailbox), func(t *testing.T) {
 			var requests, tags, lists, responseMode atomic.Int32

@@ -30,6 +30,10 @@ func claimOwnedReplyDelivery(t *testing.T, f *ownedReplyFixture, owner string) *
 }
 
 func TestUserCalendarReplyDeliveryResultsPreserveExactAttempt(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, status := range []string{storage.OutgoingSendSent, storage.OutgoingSendFailed, storage.OutgoingSendPending, storage.OutgoingSendAmbiguous} {
 		t.Run(status, func(t *testing.T) {
 			f := newOwnedReplyFixture(t)
@@ -93,6 +97,10 @@ func TestUserCalendarReplyDeliveryResultsPreserveExactAttempt(t *testing.T) {
 }
 
 func TestUserCalendarReplyDeliveryWriterWaitRejectsSupersededAttempt(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"attempt", "nonce", "mime", "job", "disabled", "deleting", "input", "trigger-ignore", "trigger-state", "trigger-envelope", "trigger-nonce"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newOwnedReplyFixture(t)
@@ -186,6 +194,10 @@ func TestUserCalendarReplyDeliveryWriterWaitRejectsSupersededAttempt(t *testing.
 }
 
 func TestUserCalendarReplyFollowupKeepsOriginalCalendarIdentity(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"smtp", "calendar-secret", "calendar-user", "calendar-origin", "sender", "mailbox-secret"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newOwnedReplyFixture(t)
@@ -218,6 +230,10 @@ func TestUserCalendarReplyFollowupKeepsOriginalCalendarIdentity(t *testing.T) {
 }
 
 func TestUserCalendarReplySMTPConfigUsesCopiedEndpointAndCentralPolicy(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newOwnedReplyFixture(t)
 	original := f.claims["alice"].event.Service()
 	cfg, err := original.SMTPConfig(t.Context())

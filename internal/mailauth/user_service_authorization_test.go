@@ -14,6 +14,10 @@ import (
 )
 
 func TestUserCalendarAuthorizationMatchesPurposeOwnerAndAccount(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserCredentialFixture(t, nil)
 	f.grant(t, "alice", "cached", "refresh", false, GoogleCalendarReadOnlyScope+" "+GoogleCalendarEventsScope)
 	read, err := f.service.CalendarAccount("alice", f.ids["alice"], false).ServiceAuthorization(t.Context(), false)
@@ -45,6 +49,10 @@ func TestUserCalendarAuthorizationMatchesPurposeOwnerAndAccount(t *testing.T) {
 }
 
 func TestUserServiceAuthorizationRefreshRejectsReconnectDuringCredentialGateWait(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	for _, ensure := range []bool{false, true} {
 		t.Run(fmt.Sprint("ensure=", ensure), func(t *testing.T) {
 			var calls atomic.Int32
@@ -133,6 +141,10 @@ func TestUserServiceAuthorizationRefreshRejectsReconnectDuringCredentialGateWait
 }
 
 func TestUserServiceAuthorizationRevisionBindingAndCentralOnlyValidation(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	var calls atomic.Int32
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -180,6 +192,10 @@ func TestUserServiceAuthorizationRevisionBindingAndCentralOnlyValidation(t *test
 }
 
 func TestUserCalendarGrantSnapshotHasNoTokenOrCredentialGateWait(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	var calls atomic.Int32
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		calls.Add(1)
@@ -243,6 +259,10 @@ func TestUserCalendarGrantSnapshotHasNoTokenOrCredentialGateWait(t *testing.T) {
 }
 
 func TestUserCalendarGrantSnapshotRejectsWrongIdentityScopeAndShutdown(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserCredentialFixture(t, nil)
 	f.grant(t, "alice", "cached", "refresh", false, GoogleCalendarReadOnlyScope)
 	f.grant(t, "outlook", "cached", "refresh", false, microsoftGraphCalendarScope)
@@ -275,6 +295,10 @@ func TestUserCalendarGrantSnapshotRejectsWrongIdentityScopeAndShutdown(t *testin
 }
 
 func TestUserCalendarGrantEnsureUsesCachedTokenOrScopedRefresh(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	for _, tc := range []struct {
 		key, provider, granted, cached string
 		expired                        bool

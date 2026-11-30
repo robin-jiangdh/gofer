@@ -122,6 +122,10 @@ func (o *SyncOrchestrator) shouldUseOutlookGraphMail(cfg *models.AccountConfig) 
 }
 
 func (o *SyncOrchestrator) syncOutlookGraphAccount(ctx context.Context, accountID string, includeIDLEFolders bool) error {
+	if err := providers.AllowedProvider(providers.ProviderOutlook); err != nil {
+		return err
+	}
+
 	graphTokens, ok := o.tokenProvider.(graphMailTokenProvider)
 	if !ok {
 		return fmt.Errorf("outlook graph mail token provider is unavailable")

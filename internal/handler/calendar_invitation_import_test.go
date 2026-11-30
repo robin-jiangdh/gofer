@@ -45,6 +45,11 @@ func TestMailInvitationIsFromItsOrganizerToTheAccount(t *testing.T) {
 }
 
 func TestCalDAVInvitationAddUpdateAndCancel(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	var mu sync.Mutex
 	resources := map[string]string{}
 	versions := map[string]int{}

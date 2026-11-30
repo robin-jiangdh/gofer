@@ -464,8 +464,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /email/{id}/move", h.handleMoveDialog)
 	mux.HandleFunc("GET /email/{id}/source", h.handleMessageSourceDialog)
 	mux.HandleFunc("POST /mail/labels-dialog", h.handleLabelsDialog)
-	mux.HandleFunc("GET /api/mail/{id}/calendar", h.handleMailCalendarFooter)
-	mux.HandleFunc("POST /api/mail/{id}/calendar/invitation", h.handleMailCalendarInvitation)
+	mux.HandleFunc("GET /api/mail/{id}/calendar", calendarEntry(h.handleMailCalendarFooter))
+	mux.HandleFunc("POST /api/mail/{id}/calendar/invitation", calendarEntry(h.handleMailCalendarInvitation))
 	mux.HandleFunc("GET /email/{id}/body", h.handleEmailBody)
 	mux.HandleFunc("GET /email/{id}/body/translated", h.handleTranslatedEmailBody)
 	mux.HandleFunc("GET /folder/{id}", h.handleFolderPartial)
@@ -480,42 +480,42 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /mail/thread/{threadId}/subitems", h.handleThreadSubItems)
 	mux.HandleFunc("GET /contacts", h.handleContacts)
 	mux.HandleFunc("GET /contacts/items", h.handleContactItems)
-	mux.HandleFunc("GET /calendar", h.handleCalendar)
-	mux.HandleFunc("POST /api/calendar/sync", h.handleCalendarSync)
-	mux.HandleFunc("POST /api/calendar/sources/{id}/visibility", h.handleCalendarVisibility)
-	mux.HandleFunc("POST /api/calendar/sources/{id}/color", h.handleCalendarSourceColor)
-	mux.HandleFunc("POST /api/calendar/sources/{id}/sync", h.handleCalendarSourceSync)
-	mux.HandleFunc("DELETE /api/calendar/sources/{id}/sync", h.handleCalendarSourceSync)
-	mux.HandleFunc("PATCH /api/calendar/sources/{id}", h.handleCalendarSourceManage)
-	mux.HandleFunc("DELETE /api/calendar/sources/{id}", h.handleCalendarSourceManage)
-	mux.HandleFunc("POST /api/calendar/sources/{id}/import", h.handleCalendarSourceImport)
-	mux.HandleFunc("POST /api/calendar/import", h.handleCalendarImport)
-	mux.HandleFunc("GET /api/calendar/sources/{id}/export", h.handleCalendarSourceExport)
-	mux.HandleFunc("POST /api/calendar/subscriptions", h.handleCalendarSubscriptionAdd)
-	mux.HandleFunc("PATCH /api/calendar/subscriptions/{id}", h.handleCalendarSubscriptionChange)
-	mux.HandleFunc("DELETE /api/calendar/subscriptions/{id}", h.handleCalendarSubscriptionChange)
-	mux.HandleFunc("GET /api/calendar/events/{id}", h.handleCalendarEvent)
-	mux.HandleFunc("GET /api/calendar/events/{id}/actions", h.handleCalendarEventActions)
-	mux.HandleFunc("GET /api/calendar/events/{id}/delivery", h.handleCalendarDeliveryStatus)
-	mux.HandleFunc("POST /api/calendar/events/{id}/delivery/{sendID}/retry", h.handleCalendarDeliveryRetry)
-	mux.HandleFunc("GET /api/calendar/events/new", h.handleNewCalendarEvent)
-	mux.HandleFunc("POST /api/calendar/google-meet/drafts", h.handleCalendarGoogleMeetDraft)
-	mux.HandleFunc("POST /api/calendar/teams/drafts", h.handleCalendarTeamsDraft)
-	mux.HandleFunc("POST /api/calendar/teams/drafts/discard", h.handleCalendarTeamsDraftDiscard)
-	mux.HandleFunc("GET /api/calendar/meeting-options", h.handleCalendarTeamsOptions)
-	mux.HandleFunc("GET /api/calendar/teams-options", h.handleCalendarTeamsOptions)
-	mux.HandleFunc("GET /api/calendar/guest-suggestions", h.handleCalendarGuestSuggestions)
-	mux.HandleFunc("POST /api/calendar/events", h.handleCreateCalendarEvent)
-	mux.HandleFunc("GET /api/calendar/events/{id}/edit", h.handleEditCalendarEvent)
-	mux.HandleFunc("PATCH /api/calendar/events/{id}", h.handleUpdateCalendarEvent)
-	mux.HandleFunc("DELETE /api/calendar/events/{id}", h.handleDeleteCalendarEvent)
-	mux.HandleFunc("GET /api/calendar/events/{id}/delete-series-confirmation", h.handleCalendarSeriesDeleteConfirmation)
-	mux.HandleFunc("GET /api/calendar/events/{id}/delete-occurrence-confirmation", h.handleCalendarOccurrenceDeleteConfirmation)
-	mux.HandleFunc("GET /api/calendar/events/{id}/response", h.handleCalendarResponseForm)
-	mux.HandleFunc("POST /api/calendar/events/{id}/response", h.handleCalendarResponse)
-	mux.HandleFunc("POST /api/calendar/events/{id}/forward", h.handleCalendarForward)
-	mux.HandleFunc("GET /api/calendar/replies/{id}", h.handleCalendarReplyStatus)
-	mux.HandleFunc("POST /api/calendar/replies/{id}", h.handleCalendarReplyAction)
+	mux.HandleFunc("GET /calendar", calendarEntry(h.handleCalendar))
+	mux.HandleFunc("POST /api/calendar/sync", calendarEntry(h.handleCalendarSync))
+	mux.HandleFunc("POST /api/calendar/sources/{id}/visibility", calendarEntry(h.handleCalendarVisibility))
+	mux.HandleFunc("POST /api/calendar/sources/{id}/color", calendarEntry(h.handleCalendarSourceColor))
+	mux.HandleFunc("POST /api/calendar/sources/{id}/sync", calendarEntry(h.handleCalendarSourceSync))
+	mux.HandleFunc("DELETE /api/calendar/sources/{id}/sync", calendarEntry(h.handleCalendarSourceSync))
+	mux.HandleFunc("PATCH /api/calendar/sources/{id}", calendarEntry(h.handleCalendarSourceManage))
+	mux.HandleFunc("DELETE /api/calendar/sources/{id}", calendarEntry(h.handleCalendarSourceManage))
+	mux.HandleFunc("POST /api/calendar/sources/{id}/import", calendarEntry(h.handleCalendarSourceImport))
+	mux.HandleFunc("POST /api/calendar/import", calendarEntry(h.handleCalendarImport))
+	mux.HandleFunc("GET /api/calendar/sources/{id}/export", calendarEntry(h.handleCalendarSourceExport))
+	mux.HandleFunc("POST /api/calendar/subscriptions", calendarEntry(h.handleCalendarSubscriptionAdd))
+	mux.HandleFunc("PATCH /api/calendar/subscriptions/{id}", calendarEntry(h.handleCalendarSubscriptionChange))
+	mux.HandleFunc("DELETE /api/calendar/subscriptions/{id}", calendarEntry(h.handleCalendarSubscriptionChange))
+	mux.HandleFunc("GET /api/calendar/events/{id}", calendarEntry(h.handleCalendarEvent))
+	mux.HandleFunc("GET /api/calendar/events/{id}/actions", calendarEntry(h.handleCalendarEventActions))
+	mux.HandleFunc("GET /api/calendar/events/{id}/delivery", calendarEntry(h.handleCalendarDeliveryStatus))
+	mux.HandleFunc("POST /api/calendar/events/{id}/delivery/{sendID}/retry", calendarEntry(h.handleCalendarDeliveryRetry))
+	mux.HandleFunc("GET /api/calendar/events/new", calendarEntry(h.handleNewCalendarEvent))
+	mux.HandleFunc("POST /api/calendar/google-meet/drafts", calendarEntry(h.handleCalendarGoogleMeetDraft))
+	mux.HandleFunc("POST /api/calendar/teams/drafts", calendarEntry(h.handleCalendarTeamsDraft))
+	mux.HandleFunc("POST /api/calendar/teams/drafts/discard", calendarEntry(h.handleCalendarTeamsDraftDiscard))
+	mux.HandleFunc("GET /api/calendar/meeting-options", calendarEntry(h.handleCalendarTeamsOptions))
+	mux.HandleFunc("GET /api/calendar/teams-options", calendarEntry(h.handleCalendarTeamsOptions))
+	mux.HandleFunc("GET /api/calendar/guest-suggestions", calendarEntry(h.handleCalendarGuestSuggestions))
+	mux.HandleFunc("POST /api/calendar/events", calendarEntry(h.handleCreateCalendarEvent))
+	mux.HandleFunc("GET /api/calendar/events/{id}/edit", calendarEntry(h.handleEditCalendarEvent))
+	mux.HandleFunc("PATCH /api/calendar/events/{id}", calendarEntry(h.handleUpdateCalendarEvent))
+	mux.HandleFunc("DELETE /api/calendar/events/{id}", calendarEntry(h.handleDeleteCalendarEvent))
+	mux.HandleFunc("GET /api/calendar/events/{id}/delete-series-confirmation", calendarEntry(h.handleCalendarSeriesDeleteConfirmation))
+	mux.HandleFunc("GET /api/calendar/events/{id}/delete-occurrence-confirmation", calendarEntry(h.handleCalendarOccurrenceDeleteConfirmation))
+	mux.HandleFunc("GET /api/calendar/events/{id}/response", calendarEntry(h.handleCalendarResponseForm))
+	mux.HandleFunc("POST /api/calendar/events/{id}/response", calendarEntry(h.handleCalendarResponse))
+	mux.HandleFunc("POST /api/calendar/events/{id}/forward", calendarEntry(h.handleCalendarForward))
+	mux.HandleFunc("GET /api/calendar/replies/{id}", calendarEntry(h.handleCalendarReplyStatus))
+	mux.HandleFunc("POST /api/calendar/replies/{id}", calendarEntry(h.handleCalendarReplyAction))
 	mux.HandleFunc("GET /search", h.handleSearch)
 	mux.HandleFunc("GET /api/contacts/export", h.handleExportContacts)
 	mux.HandleFunc("POST /api/contacts/export", h.handleExportSelectedContacts)
@@ -557,8 +557,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/accounts/{id}/proxy/manage", h.handleManageAccountProxy)
 	mux.HandleFunc("POST /api/accounts/{id}/proxy", h.handleSaveAccountProxy)
 	mux.HandleFunc("POST /api/accounts/{id}/shown", h.handleLocalFoldersShown)
-	mux.HandleFunc("POST /api/accounts/{id}/calendar/discover", h.handleDiscoverAccountCalendars)
-	mux.HandleFunc("POST /api/accounts/{id}/calendar/sources", h.handleSaveAccountCalendarSources)
+	mux.HandleFunc("POST /api/accounts/{id}/calendar/discover", calendarEntry(h.handleDiscoverAccountCalendars))
+	mux.HandleFunc("POST /api/accounts/{id}/calendar/sources", calendarEntry(h.handleSaveAccountCalendarSources))
 	mux.HandleFunc("POST /api/accounts/{id}/contacts/sync", h.handleSaveAccountContactSync)
 	mux.HandleFunc("POST /api/accounts/{id}/contacts/sync/test", h.handleTestAccountContactSync)
 	mux.HandleFunc("POST /api/accounts/{id}/contacts/sync/discover", h.handleDiscoverAccountContactSync)
@@ -3143,6 +3143,11 @@ func (h *Handler) handleCreateAccount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req := accountRequestFromForm(r)
+	if err := providers.AllowedProvider(firstNonEmptyString(req.Provider, providers.ProviderIMAP), req.IMAPHost, req.SMTPHost); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	proxyCtx, err := h.proxyChoiceContext(r.Context(), h.userID(r.Context()), req.ProxyID)
 	if err != nil {
 		w.Header().Set("Content-Type", "text/html")
@@ -3217,6 +3222,10 @@ func (h *Handler) handleGetEditAccount(w http.ResponseWriter, r *http.Request) {
 
 	data, err := h.accountStore.GetEditData(r.Context(), accountID)
 	if err != nil {
+		if errors.Is(err, providers.ErrProviderDisabled) {
+			userAccountError(w, r, err)
+			return
+		}
 		http.Error(w, serverText(r.Context(), fmt.Sprintf("get account: %v", err)), http.StatusNotFound)
 		return
 	}
@@ -3248,6 +3257,10 @@ func (h *Handler) handleUpdateAccount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req := accountRequestFromForm(r)
+	if err := providers.AllowedProvider(firstNonEmptyString(req.Provider, providers.ProviderIMAP), req.IMAPHost, req.SMTPHost); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
 
 	if strings.EqualFold(strings.TrimSpace(req.Provider), providers.ProviderGmail) ||
 		strings.EqualFold(strings.TrimSpace(req.Provider), providers.ProviderOutlook) {
@@ -3269,6 +3282,10 @@ func (h *Handler) handleUpdateAccount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.accountStore.UpdateAccount(r.Context(), accountID, &req); err != nil {
+		if errors.Is(err, providers.ErrProviderDisabled) {
+			userAccountError(w, r, err)
+			return
+		}
 		w.Header().Set("Content-Type", "text/html")
 		views.AccountFormError(serverText(r.Context(), fmt.Sprintf("Failed to update account: %v", err))).Render(r.Context(), w)
 		return
@@ -3333,6 +3350,10 @@ func (h *Handler) handleUpdateAccountService(w http.ResponseWriter, r *http.Requ
 			}()
 		}
 	case "calendar":
+		if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+			http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+			return
+		}
 		if enabled {
 			calendarConfig, configErr := h.accountStore.GetCalendarSyncConfig(ctx, userID, accountID)
 			if configErr != nil {
@@ -3679,6 +3700,10 @@ func (h *Handler) handleTestAccount(w http.ResponseWriter, r *http.Request) {
 
 	cfg, err := h.accountStore.GetConfig(r.Context(), accountID)
 	if err != nil {
+		if errors.Is(err, providers.ErrProviderDisabled) {
+			userAccountError(w, r, err)
+			return
+		}
 		http.Error(w, serverText(r.Context(), fmt.Sprintf("get config: %v", err)), http.StatusNotFound)
 		return
 	}
@@ -7797,6 +7822,11 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleAccountOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
+	if err := providers.AllowedProvider(r.FormValue("provider")); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, i18n.T(r.Context(), "server.error.invalid_form_data"), http.StatusBadRequest)
 		return
@@ -7866,6 +7896,11 @@ func (h *Handler) handleAccountOAuthAuthorize(w http.ResponseWriter, r *http.Req
 }
 
 func (h *Handler) handleGoogleAccountCallback(w http.ResponseWriter, r *http.Request) {
+	if err := providers.AllowedProvider(providers.ProviderGmail); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	if h.auth == nil || h.mailCredentials() == nil || !h.mailCredentials().HasGoogleOAuth() {
 		log.Printf("gmail callback: google oauth not configured")
 		http.Error(w, i18n.T(r.Context(), "server.error.google_oauth_not_configured"), http.StatusNotFound)
@@ -7956,6 +7991,11 @@ func (h *Handler) handleGoogleAccountCallback(w http.ResponseWriter, r *http.Req
 }
 
 func (h *Handler) handleMicrosoftAccountCallback(w http.ResponseWriter, r *http.Request) {
+	if err := providers.AllowedProvider(providers.ProviderOutlook); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	if h.auth == nil || h.mailCredentials() == nil || !h.mailCredentials().HasMicrosoftOAuth() {
 		log.Printf("microsoft callback: microsoft oauth not configured")
 		http.Error(w, i18n.T(r.Context(), "server.error.microsoft_oauth_not_configured"), http.StatusNotFound)

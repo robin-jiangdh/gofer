@@ -3,6 +3,7 @@ package mailauth
 import (
 	"context"
 	"fmt"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"strings"
 
 	"github.com/cristianadrielbraun/gofer/internal/netguard"
@@ -41,6 +42,10 @@ func (m *Service) MicrosoftAccountOAuthURL(state string) string {
 // through the proxy ctx carries, the one of the account being connected, and
 // binds the token to it, so the requests that follow take the same route.
 func (m *Service) ExchangeAccountCode(ctx context.Context, code string) (*oauth2.Token, error) {
+	if err := providers.AllowedProvider(providers.ProviderGmail); err != nil {
+		return nil, err
+	}
+
 	proxy := netguard.ProxyFrom(ctx)
 	token, err := m.accountOAuthConfig().Exchange(withOAuthProxy(ctx, proxy), code)
 	if err != nil {
@@ -52,6 +57,10 @@ func (m *Service) ExchangeAccountCode(ctx context.Context, code string) (*oauth2
 
 // ExchangeMicrosoftAccountCode is ExchangeAccountCode for Microsoft.
 func (m *Service) ExchangeMicrosoftAccountCode(ctx context.Context, code string) (*oauth2.Token, error) {
+	if err := providers.AllowedProvider(providers.ProviderOutlook); err != nil {
+		return nil, err
+	}
+
 	proxy := netguard.ProxyFrom(ctx)
 	token, err := m.microsoftAccountOAuthConfig().Exchange(withOAuthProxy(ctx, proxy), code, oauth2.SetAuthURLParam("scope", strings.Join(microsoftAccountTokenExchangeScopes(), " ")))
 	if err != nil {

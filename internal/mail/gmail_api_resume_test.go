@@ -165,6 +165,10 @@ func gmailResumeTestProgress(t *testing.T, db *storage.DB) string {
 }
 
 func TestSyncGmailAPIHistoricalImportQueuesFailedMessage(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO accounts (id, user_id, provider, email_address) VALUES ('acc', 'default', ?, 'user@example.com')`, providers.ProviderGmail); err != nil {
@@ -198,6 +202,10 @@ func TestSyncGmailAPIHistoricalImportQueuesFailedMessage(t *testing.T) {
 }
 
 func TestRepairGmailAPIAccountSavesProgressWhenStopped(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	db, orchestrator := newGmailResumeTestAccount(t, "msg-a", "msg-b")
 	mailbox := &gmailResumeTestMailbox{
 		inboxPages: [][]string{{"msg-a"}, {"msg-b"}},
@@ -215,6 +223,10 @@ func TestRepairGmailAPIAccountSavesProgressWhenStopped(t *testing.T) {
 }
 
 func TestRepairGmailAPIAccountContinuesFromSavedProgress(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db, orchestrator := newGmailResumeTestAccount(t, "msg-a", "msg-b", "msg-c")
 	if err := db.SaveLabelSyncCursor(ctx, "acc", storage.LabelProviderGmail, gmailAPIRepairScope, `{"label":"INBOX","pages":1}`); err != nil {
@@ -255,6 +267,10 @@ func TestRepairGmailAPIAccountContinuesFromSavedProgress(t *testing.T) {
 }
 
 func TestRepairGmailAPIAccountStartsOverWithoutProgress(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	db, orchestrator := newGmailResumeTestAccount(t, "msg-a", "msg-b")
 	mailbox := &gmailResumeTestMailbox{
 		inboxPages: [][]string{{"msg-a"}, {"msg-b"}},

@@ -89,6 +89,10 @@ func (s *AccountServiceSnapshot) passwordMailbox() bool {
 // JMAPConfig is a JMAP account's connection from the copied session URL, with
 // the central transport exceptions for its endpoint, as SMTPConfig is for SMTP.
 func (s *AccountServiceSnapshot) JMAPConfig(ctx context.Context) (*models.AccountConfig, error) {
+	if err := providers.AllowedProvider(providers.ProviderJMAP); err != nil {
+		return nil, err
+	}
+
 	if err := s.repository.checkServiceSnapshot(s); err != nil {
 		return nil, err
 	}
@@ -114,6 +118,10 @@ func (s *AccountServiceSnapshot) JMAPConfig(ctx context.Context) (*models.Accoun
 // Read the central transport exception for the copied endpoint, without
 // reacquiring account configuration or retaining a user-store lease.
 func (s *AccountServiceSnapshot) SMTPConfig(ctx context.Context) (*models.AccountConfig, error) {
+	if err := providers.AllowedProvider(s.data.Provider, s.data.IMAPHost, s.data.SMTPHost); err != nil {
+		return nil, err
+	}
+
 	if err := s.repository.checkServiceSnapshot(s); err != nil {
 		return nil, err
 	}
@@ -215,6 +223,10 @@ func (s *AccountServiceSnapshot) MailboxPassword() (string, error) {
 // CalDAVPassword is the password CalDAV signs in with, bound to the
 // account's proxy (see BindDAVLogin).
 func (s *AccountServiceSnapshot) CalDAVPassword(submitted string, useAccountCredentials bool) (string, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return "", err
+	}
+
 	password, err := s.calDAVPassword(submitted, useAccountCredentials)
 	if err != nil {
 		return "", err
@@ -280,6 +292,9 @@ func (s *UserAccountStore) serviceSnapshot(ctx context.Context, tx *sql.Tx, owne
 		return nil, storage.ErrAccountRoute
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := providers.AllowedProvider(data.Provider, data.IMAPHost, data.SMTPHost); err != nil {
 		return nil, err
 	}
 	data.EmailSyncEnabled = emailEnabled == 1
@@ -476,6 +491,10 @@ func (s *UserAccountStore) PublishInboundContactBook(ctx context.Context, snapsh
 // PublishInboundJMAPContacts commits a JMAP contacts pull and returns the
 // snapshot holding its new state, as PublishInboundContactBook does for a book.
 func (s *UserAccountStore) PublishInboundJMAPContacts(ctx context.Context, snapshot *AccountServiceSnapshot, page storage.InboundJMAPContactPage) (results []storage.InboundContactResult, next *AccountServiceSnapshot, err error) {
+	if err := providers.AllowedProvider(providers.ProviderJMAP); err != nil {
+		return nil, nil, err
+	}
+
 	if err := s.checkServiceSnapshot(snapshot); err != nil {
 		return nil, nil, err
 	}
@@ -502,6 +521,12 @@ func (s *UserAccountStore) PublishInboundJMAPContacts(ctx context.Context, snaps
 // Outlook report and returns the snapshot holding its sync token, as
 // PublishInboundJMAPContacts does for JMAP.
 func (s *UserAccountStore) PublishInboundContactChanges(ctx context.Context, snapshot *AccountServiceSnapshot, page storage.InboundContactChangePage) (results []storage.InboundContactResult, next *AccountServiceSnapshot, err error) {
+	if snapshot != nil {
+		if err := providers.AllowedProvider(snapshot.data.Provider); err != nil {
+			return nil, nil, err
+		}
+	}
+
 	if err := s.checkServiceSnapshot(snapshot); err != nil {
 		return nil, nil, err
 	}
@@ -582,6 +607,10 @@ func (s *UserAccountStore) SetContactServicesEnabled(ctx context.Context, snapsh
 	})
 }
 func (s *UserAccountStore) SaveCalDAVServices(ctx context.Context, snapshot *AccountServiceSnapshot, baseURL, username, password string, useAccountCredentials bool) error {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return err
+	}
+
 	if err := s.checkServiceSnapshot(snapshot); err != nil {
 		return err
 	}

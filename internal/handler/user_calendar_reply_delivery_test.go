@@ -251,6 +251,11 @@ func ownedReplyDeliveryScope(t *testing.T, f *userContactPushFixture) *userMailD
 }
 
 func TestUserCalendarReplyDeliveryNativeDAVAndSMTP(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, final := range []string{"250 accepted", "450 temporary", "550 rejected", "drop"} {
 		t.Run(final, func(t *testing.T) {
 			host, port, smtpCalls, done := ownedReplySMTPServer(t, final, nil)
@@ -305,6 +310,11 @@ func TestUserCalendarReplyDeliveryNativeDAVAndSMTP(t *testing.T) {
 }
 
 func TestUserCalendarReplyDeliveryAcceptanceSurvivesSMTPSettingsChange(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	ready := make(chan *userContactPushFixture, 1)
 	host, port, calls, done := ownedReplySMTPServer(t, "250 accepted", func(_ string) {
 		f := <-ready
@@ -343,6 +353,11 @@ func TestUserCalendarReplyDeliveryAcceptanceSurvivesSMTPSettingsChange(t *testin
 }
 
 func TestUserCalendarReplyDeliveryRejectsChangeDuringNativePreflight(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"smtp", "event", "nonce", "mime"} {
 		t.Run(change, func(t *testing.T) {
 			listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.ParseIP("127.0.0.1")})
@@ -409,6 +424,11 @@ func TestUserCalendarReplyDeliveryRejectsChangeDuringNativePreflight(t *testing.
 }
 
 func TestUserCalendarReplyDeliveryRootCancellationLeavesClaimForRecovery(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	var calls atomic.Int32
 	f, id, _ := ownedReplyDeliveryFixture(t, "127.0.0.1", 25251, func(f *userContactPushFixture, r *http.Request) {
 		if calls.Add(1) != 2 {
@@ -450,6 +470,11 @@ func TestUserCalendarReplyDeliveryRootCancellationLeavesClaimForRecovery(t *test
 }
 
 func TestUserCalendarReplyDeliveryCancellationDuringDATAKeepsUncertainty(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	host, port, calls, done := ownedReplySMTPServer(t, "drop", func(_ string) { cancel() })

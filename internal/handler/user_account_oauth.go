@@ -19,6 +19,11 @@ import (
 )
 
 func (h *Handler) handleUserAccountOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
+	if err := providers.AllowedProvider(r.FormValue("provider")); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, i18n.T(r.Context(), "server.error.invalid_form_data"), 400)
 		return
@@ -84,6 +89,11 @@ func (h *Handler) handleUserAccountOAuthAuthorize(w http.ResponseWriter, r *http
 }
 
 func (h *Handler) handleUserAccountOAuthCallback(w http.ResponseWriter, r *http.Request, provider string) {
+	if err := providers.AllowedProvider(provider); err != nil {
+		http.Error(w, serverText(r.Context(), err.Error()), http.StatusForbidden)
+		return
+	}
+
 	owner := h.userID(r.Context())
 	flow, err := h.userCredentials.ConsumeAccountOAuthFlow(r.Context(), r.URL.Query().Get("state"), owner, auth.GetSessionToken(r), provider)
 	if err != nil {

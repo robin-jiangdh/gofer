@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"net"
 	"net/url"
 	"sort"
@@ -23,6 +24,10 @@ const jmapWellKnownPath = "/.well-known/jmap"
 // HTTP; callers connect over plain HTTP only where an administrator approved
 // it.
 func JMAPSessionCandidates(ctx context.Context, email, server string, resolver SRVResolver) ([]string, error) {
+	if err := providers.AllowedProvider(providers.ProviderJMAP); err != nil {
+		return nil, err
+	}
+
 	server = strings.TrimSpace(server)
 	if server != "" {
 		return jmapServerCandidates(server)

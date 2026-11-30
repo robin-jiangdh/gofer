@@ -350,6 +350,10 @@ func TestUserStorageMigrationCredentialsFailuresRestoreSavepoint(t *testing.T) {
 }
 
 func TestUserStorageMigrationCredentialsRefreshOnlyGrantWorksThroughRuntime(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	f := newMigrationCredentialFixture(t)
 	conn, tx, _ := f.begin(t)
 	if err := ImportUserStorageMigrationCredentials(t.Context(), tx, testMailboxCredentialKey); err != nil {

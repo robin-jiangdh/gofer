@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"strings"
 
 	"github.com/cristianadrielbraun/gofer/internal/storage"
@@ -169,6 +170,10 @@ func (s *UserCalendarReplySnapshot) Source() *UserCalendarSourceSnapshot { retur
 // is needed before email; after accepted delivery only source/config authority
 // is retained, so cache refreshes cannot cause an email to be sent again.
 func (s *UserAccountStore) snapshotCalendarReply(ctx context.Context, owner, id string) (*UserCalendarReplySnapshot, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	var job storage.CalendarReplyJob
 	var send storage.OutgoingSend
 	err := s.WithUser(ctx, owner, func(_ *AccountStore, db *storage.DB) error {

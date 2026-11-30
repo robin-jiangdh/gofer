@@ -14,6 +14,11 @@ import (
 )
 
 func TestCalendarCalDAVInitialOccurrenceMetadata(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"timed", "all-day", "single", "missing", "changed-version", "wrong-uid", "wrong-date", "duplicate"} {
 		t.Run(mode, func(t *testing.T) {
 			date := "DTSTART;TZID=Europe/Prague:20261030T090000"

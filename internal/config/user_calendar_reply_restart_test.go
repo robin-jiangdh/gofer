@@ -12,6 +12,10 @@ import (
 )
 
 func TestUserCalendarReplyRestoresWithFreshRepositoryAndDisposableDatabaseCopy(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newOwnedReplyFixture(t)
 	id := f.queue(t, "alice")
 	var source string

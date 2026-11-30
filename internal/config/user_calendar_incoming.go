@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"database/sql"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"time"
 
 	"github.com/cristianadrielbraun/gofer/internal/storage"
@@ -22,6 +23,10 @@ func (c *UserCalendarIncomingMessageSnapshot) Candidate() storage.CalendarIncomi
 func (c *UserCalendarIncomingMessageSnapshot) Complete() bool { return c.message.Complete() }
 
 func (s *UserAccountStore) ListCalendarIncomingMessages(ctx context.Context, owner, account string, limit int) ([]storage.CalendarIncomingMessage, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	var result []storage.CalendarIncomingMessage
 	err := s.WithAccountForUser(ctx, owner, account, func(_ *AccountStore, db *storage.DB) error {
 		var err error
@@ -32,6 +37,10 @@ func (s *UserAccountStore) ListCalendarIncomingMessages(ctx context.Context, own
 }
 
 func (s *UserAccountStore) SnapshotCalendarIncomingMessage(ctx context.Context, c storage.CalendarIncomingMessage) (*UserCalendarIncomingMessageSnapshot, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	snapshot := &UserCalendarIncomingMessageSnapshot{repository: s}
 	err := s.WithAccountForUser(ctx, c.UserID, c.AccountID, func(_ *AccountStore, db *storage.DB) error {
 		guard := func(tx *sql.Tx, account string) error {
@@ -138,6 +147,10 @@ func (s *UserAccountStore) BeginCalendarIncomingDelivery(ctx context.Context, c 
 }
 
 func (s *UserAccountStore) NextCalendarIncomingAttempt(ctx context.Context, owner, account string) (time.Time, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return time.Time{}, err
+	}
+
 	var at time.Time
 	err := s.WithAccountForUser(ctx, owner, account, func(_ *AccountStore, db *storage.DB) error {
 		var err error

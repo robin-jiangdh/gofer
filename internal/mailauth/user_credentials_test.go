@@ -137,6 +137,10 @@ func awaitSignal(t *testing.T, signal <-chan struct{}) {
 }
 
 func TestUserCredentialsOwnerIsolationAndEncryptedCentralStorage(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserCredentialFixture(t, nil)
 	for _, owner := range []string{"alice", "bob"} {
 		f.grant(t, owner, owner+"-access", owner+"-refresh", false, "mail")
@@ -197,6 +201,10 @@ func TestUserCredentialsOwnerIsolationAndEncryptedCentralStorage(t *testing.T) {
 }
 
 func TestUserCredentialsRefreshCoalescesWithoutPinningOtherUsers(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	entered, release := make(chan struct{}), make(chan struct{})
 	var calls atomic.Int32
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -265,6 +273,10 @@ func TestUserCredentialsRefreshCoalescesWithoutPinningOtherUsers(t *testing.T) {
 }
 
 func TestUserCredentialsRejectStaleRefreshPublication(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"reconnect", "identity", "disable", "deletion"} {
 		t.Run(change, func(t *testing.T) {
 			entered, release := make(chan struct{}), make(chan struct{})
@@ -352,6 +364,10 @@ func TestUserCredentialsRejectStaleRefreshPublication(t *testing.T) {
 }
 
 func TestUserCredentialsGraphScopesAndRefreshRetention(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	var calls atomic.Int32
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseForm(); err != nil {
@@ -394,6 +410,10 @@ func TestUserCredentialsGraphScopesAndRefreshRetention(t *testing.T) {
 }
 
 func TestUserCredentialsRejectTamperedAndReassignedGrants(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserCredentialFixture(t, nil)
 	f.grant(t, "alice", "alice-access", "alice-refresh", false, "mail")
 	f.grant(t, "bob", "bob-access", "bob-refresh", false, "mail")
@@ -437,6 +457,10 @@ func TestUserCredentialsRejectTamperedAndReassignedGrants(t *testing.T) {
 }
 
 func TestUserCredentialsProviderFailuresAndCancellation(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{"google", "microsoft"} {
 		t.Run(provider, func(t *testing.T) {
 			f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -496,6 +520,10 @@ func TestUserCredentialsProviderFailuresAndCancellation(t *testing.T) {
 }
 
 func TestUserCredentialsRejectDuplicateIdentityWithinOwner(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserCredentialFixture(t, nil)
 	f.grant(t, "alice", "original", "refresh", false, "mail")
 	other, err := f.accounts.CreateAccount(t.Context(), "alice", providers.GmailAccountRequest("other@mail.test", "Other", "other-subject"))
@@ -526,6 +554,10 @@ func TestUserCredentialsRejectDuplicateIdentityWithinOwner(t *testing.T) {
 }
 
 func TestUserCredentialsRejectEmptyProviderTokens(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	for _, key := range []string{"alice", "outlook"} {
 		t.Run(key, func(t *testing.T) {
 			f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -545,6 +577,10 @@ func TestUserCredentialsRejectEmptyProviderTokens(t *testing.T) {
 }
 
 func TestUserCredentialsReconnectRetainsConcurrentRefreshRotation(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	entered, release := make(chan struct{}), make(chan struct{})
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		close(entered)

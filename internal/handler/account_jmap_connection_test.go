@@ -47,6 +47,10 @@ func jmapAccountTestForm(server, password string) url.Values {
 // reports the session URL to save, and contacts plain HTTP only once an
 // administrator approved it. Nothing is saved.
 func TestNewJMAPAccountConnectionTestDiscoversTheSession(t *testing.T) {
+	if stage6cJMAPDisabled(t) {
+		return
+	}
+
 	h, db := newAccountOwnershipTestHandler(t)
 	var hits atomic.Int32
 	server, host, port := jmapSessionTestServer(t, "secret", &hits)
@@ -93,6 +97,10 @@ func TestNewJMAPAccountConnectionTestDiscoversTheSession(t *testing.T) {
 // the account's test button and from the edit wizard with the password left
 // blank.
 func TestSavedJMAPAccountConnectionTests(t *testing.T) {
+	if stage6cJMAPDisabled(t) {
+		return
+	}
+
 	h, db := newAccountOwnershipTestHandler(t)
 	var hits atomic.Int32
 	server, host, port := jmapSessionTestServer(t, "saved-secret", &hits)
@@ -151,6 +159,10 @@ func jmapCreateRequest(form url.Values) (*http.Request, models.CreateAccountRequ
 // Creating a JMAP account keeps the session URL the wizard's test found, and
 // discovers it when the test was skipped.
 func TestPrepareJMAPAccountForCreation(t *testing.T) {
+	if stage6cJMAPDisabled(t) {
+		return
+	}
+
 	h, db := newAccountOwnershipTestHandler(t)
 	var hits atomic.Int32
 	server, host, port := jmapSessionTestServer(t, "secret", &hits)
@@ -191,6 +203,10 @@ func TestPrepareJMAPAccountForCreation(t *testing.T) {
 // again from a host or the email, using the saved password when the
 // password field was left blank.
 func TestResolveJMAPAccountChanges(t *testing.T) {
+	if stage6cJMAPDisabled(t) {
+		return
+	}
+
 	h, db := newAccountOwnershipTestHandler(t)
 	var hits atomic.Int32
 	server, host, port := jmapSessionTestServer(t, "saved-secret", &hits)

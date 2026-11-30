@@ -12,6 +12,10 @@ import (
 )
 
 func TestUserCalendarResponseReservationDurableIsolationScopeAndReplacement(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	system, _, accounts, _ := newCalendarControlFixture(t)
 	seedCalendarSyncEvents(t, accounts)
 	alice, err := accounts.SnapshotCalendarEvent(t.Context(), "alice", "same-event")
@@ -93,6 +97,10 @@ func TestUserCalendarResponseReservationDurableIsolationScopeAndReplacement(t *t
 }
 
 func TestUserCalendarResponseReservationSeriesDerivesPrivateParent(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, _, accounts, _ := newCalendarControlFixture(t)
 	seedCalendarSyncEvents(t, accounts)
 	calendarMutationSeriesFixture(t, accounts)
@@ -130,6 +138,10 @@ func TestUserCalendarResponseReservationSeriesDerivesPrivateParent(t *testing.T)
 }
 
 func TestUserCalendarResponseReservationWriterWaitRechecksAuthority(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, operation := range []string{"reserve", "release"} {
 		for _, change := range []string{"event", "source", "config", "grant", "owner", "account"} {
 			t.Run(operation+"/"+change, func(t *testing.T) {
@@ -241,6 +253,10 @@ func TestUserCalendarResponseReservationWriterWaitRechecksAuthority(t *testing.T
 }
 
 func TestUserCalendarResponseReservationRejectsTriggerFaults(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"insert-ignore", "insert-change-claim", "insert-change-event", "delete-ignore", "delete-reinsert"} {
 		t.Run(mode, func(t *testing.T) {
 			_, _, accounts, _ := newCalendarControlFixture(t)
@@ -300,6 +316,10 @@ func TestUserCalendarResponseReservationRejectsTriggerFaults(t *testing.T) {
 }
 
 func TestUserCalendarResponseReservationRequiresBoundRepositoryAndOAuthGrant(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, routing, accounts, _ := newCalendarControlFixture(t)
 	seedCalendarSyncEvents(t, accounts)
 	if err := accounts.WithUser(t.Context(), "alice", func(_ *AccountStore, db *storage.DB) error {

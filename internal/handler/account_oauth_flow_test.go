@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -65,6 +66,12 @@ func TestPasswordAuthenticatedUserCanStartMailboxAuthorization(t *testing.T) {
 	rec := httptest.NewRecorder()
 
 	h.auth.Middleware(http.HandlerFunc(h.handleAccountOAuthAuthorize)).ServeHTTP(rec, req)
+	if providers.AllowedProvider(providers.ProviderGmail) != nil {
+		if rec.Code != http.StatusForbidden || strings.TrimSpace(rec.Body.String()) != providers.ProviderDisabledMessage || rec.Header().Get("Location") != "" {
+			t.Fatalf("authenticated mailbox authorization: status=%d body=%q redirect=%q", rec.Code, rec.Body.String(), rec.Header().Get("Location"))
+		}
+		return
+	}
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d body = %q, want redirect", rec.Code, rec.Body.String())
@@ -109,6 +116,13 @@ func TestReadAccountOAuthCallbackUsesBoundFlowUser(t *testing.T) {
 		t.Fatalf("insert user: %v", err)
 	}
 	state, err := manager.CreateAccountOAuthFlow(t.Context(), "user", "session-token", providers.ProviderGmail, map[string]string{"email_address": "user@gmail.com"})
+	if providers.AllowedProvider(providers.ProviderGmail) != nil {
+		if !errors.Is(err, providers.ErrProviderDisabled) || state != "" {
+			t.Fatalf("disabled callback flow: state=%q error=%v", state, err)
+		}
+		return
+	}
+
 	if err != nil {
 		t.Fatalf("CreateAccountOAuthFlow() error = %v", err)
 	}

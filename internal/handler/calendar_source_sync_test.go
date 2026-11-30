@@ -102,6 +102,11 @@ func TestCalendarSourceSyncForTheSharedStore(t *testing.T) {
 
 // A per-user account does the same through its own store.
 func TestCalendarSourceSyncForThePerUserStores(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newUserContactPushFixture(t, "outlook", http.NotFoundHandler())
 	account := f.accounts["alice"]
 	var ids map[string]string

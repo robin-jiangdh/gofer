@@ -2,8 +2,8 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -36,27 +36,32 @@ func TestUserContactWorkersStartupCadenceAndDurableWake(t *testing.T) {
 	var mu sync.Mutex
 	counts := map[string]int{}
 	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		owner := strings.Split(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), "-")[0]
+		owner, _, _ := r.BasicAuth()
 		kind := "write"
-		if r.Method == "GET" {
-			kind = "preflight"
-			if r.URL.Query().Get("$filter") == "" {
-				kind = "pull"
+		if r.Method == "REPORT" {
+			body, _ := io.ReadAll(r.Body)
+			kind = "pull"
+			if strings.Contains(string(body), "addressbook-multiget") {
+				kind = "preflight"
 			}
 		}
+
 		mu.Lock()
 		counts[owner+"|"+kind]++
 		mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		if r.Method == "GET" {
-			_, _ = w.Write([]byte(`{"value":[]}`))
+		if r.Method == "REPORT" {
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(http.StatusMultiStatus)
+			_, _ = io.WriteString(w, `<d:multistatus xmlns:d="DAV:"><d:sync-token>stable</d:sync-token></d:multistatus>`)
 		} else {
-			_ = json.NewEncoder(w).Encode(map[string]string{"id": "created-" + owner, "changeKey": "v1"})
+			w.Header().Set("ETag", "v1")
+			w.WriteHeader(http.StatusCreated)
 		}
+
 	})
-	f := newUserContactPushFixture(t, "outlook", api)
+	f := newIMAPContactPushFixture(t, api)
 	for _, owner := range []string{"alice", "bob"} {
-		seedUserContactPush(t, f, owner, "outlook")
+		seedUserContactPush(t, f, owner, "carddav")
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -88,7 +93,7 @@ func TestUserContactWorkersStartupCadenceAndDurableWake(t *testing.T) {
 		t.Fatal("cadence ignored", counts)
 	}
 	mu.Unlock()
-	seedUserContactPush(t, f, "alice", "outlook")
+	seedUserContactPush(t, f, "alice", "carddav")
 	if err := f.h.WakeUserContactQueue(t.Context(), "alice"); err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +154,7 @@ func TestUserContactWorkersRootShutdownCancelsBlockedProviderAndJoins(t *testing
 		once.Do(func() { close(entered) })
 		<-r.Context().Done()
 	})
-	f := newUserContactPushFixture(t, "gmail", api)
+	f := newIMAPContactPushFixture(t, api)
 	if err := f.h.StartUserContactSync(t.Context(), UserContactSyncOptions{ScanInterval: 10 * time.Millisecond}); err != nil {
 		t.Fatal(err)
 	}

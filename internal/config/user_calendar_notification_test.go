@@ -67,6 +67,10 @@ func claimOwnedNotification(t *testing.T, accounts *UserAccountStore, source *Us
 }
 
 func TestUserCalendarNotificationOwnerCopiesRestartAndAcceptance(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	system, accounts, sources := newOwnedNotificationFixture(t)
 	alice := claimOwnedNotification(t, accounts, sources["alice"])
 	bob := claimOwnedNotification(t, accounts, sources["bob"])
@@ -109,6 +113,10 @@ func TestUserCalendarNotificationOwnerCopiesRestartAndAcceptance(t *testing.T) {
 }
 
 func TestUserCalendarNotificationWriterWaitAndTriggerRollback(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"attempt", "mime", "json", "sender", "recipients", "disabled", "deleting", "trigger-ignore", "trigger-status", "trigger-envelope", "trigger-copy", "input-copy"} {
 		t.Run(change, func(t *testing.T) {
 			system, accounts, sources := newOwnedNotificationFixture(t)
@@ -198,6 +206,10 @@ func TestUserCalendarNotificationWriterWaitAndTriggerRollback(t *testing.T) {
 }
 
 func TestUserCalendarNotificationQueueRejectsRetargetingAndChangedServices(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"source", "owner", "resource", "smtp", "source-trigger", "mime-trigger", "status-trigger", "event-trigger"} {
 		t.Run(change, func(t *testing.T) {
 			_, accounts, sources := newOwnedNotificationFixture(t)
@@ -258,6 +270,10 @@ func TestUserCalendarNotificationQueueRejectsRetargetingAndChangedServices(t *te
 }
 
 func TestUserCalendarNotificationRetryRepairsOriginalPrincipalOnly(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"failed", "ambiguous-unconfirmed", "ambiguous-confirmed", "dav-principal", "sender", "source", "sent"} {
 		t.Run(mode, func(t *testing.T) {
 			_, accounts, sources := newOwnedNotificationFixture(t)
@@ -322,6 +338,10 @@ func TestUserCalendarNotificationRetryRepairsOriginalPrincipalOnly(t *testing.T)
 }
 
 func TestUserCalendarNotificationRetryEventWriterWaitAndRollback(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"event-uid", "event-resource", "event-summary", "attempt", "mime", "status", "disabled", "deleting", "trigger-ignore", "trigger-event", "trigger-message", "input-copy"} {
 		t.Run(mode, func(t *testing.T) {
 			system, accounts, sources := newOwnedNotificationFixture(t)
@@ -440,6 +460,10 @@ func TestUserCalendarNotificationRetryEventWriterWaitAndRollback(t *testing.T) {
 }
 
 func TestUserCalendarNotificationRetryEventContentBinding(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"matching", "uid", "organizer", "method", "malformed", "additional-calendar", "foreign-event"} {
 		t.Run(mode, func(t *testing.T) {
 			_, accounts, sources := newOwnedNotificationFixture(t)

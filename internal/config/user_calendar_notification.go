@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"io"
 	"net/mail"
 	"net/url"
@@ -155,6 +156,10 @@ func (s *UserCalendarNotificationSnapshot) Send() storage.OutgoingSend {
 // Copy the claimed bytes before checking current Calendar settings. Definite
 // preflight failures remain publishable, even when settings have been changed.
 func (s *UserAccountStore) snapshotCalendarNotification(ctx context.Context, owner, id string) (*UserCalendarNotificationSnapshot, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	snapshot := &UserCalendarNotificationSnapshot{repository: s}
 	err := s.WithUser(ctx, owner, func(_ *AccountStore, db *storage.DB) error {
 		var err error

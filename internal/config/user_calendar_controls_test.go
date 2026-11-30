@@ -28,6 +28,10 @@ func newCalendarControlFixture(t *testing.T) (*storage.DB, *storage.AccountRouti
 }
 
 func TestUserCalendarControlsWriterWaitRechecksLifecycleAndSource(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, operation := range []string{"selection", "visibility", "enablement"} {
 		for _, change := range []string{"disabled", "owner-deleting", "account-deleting", "local-account-deleting", "source-deleted"} {
 			t.Run(operation+"/"+change, func(t *testing.T) {
@@ -122,6 +126,10 @@ func TestUserCalendarControlsWriterWaitRechecksLifecycleAndSource(t *testing.T) 
 }
 
 func TestUserCalendarControlsAtomicFailureForeignAccountAndMissingGuard(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, routing, accounts, owners := newCalendarControlFixture(t)
 	if err := accounts.SetCalendarSourcesSelected(t.Context(), "alice", owners["bob"].ID, []string{"same-source"}); !errors.Is(err, storage.ErrAccountRoute) {
 		t.Fatal("foreign calendar account accepted", err)

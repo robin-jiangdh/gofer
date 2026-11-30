@@ -36,6 +36,10 @@ func replyControlFixture(t *testing.T, action string) (*ownedReplyFixture, strin
 }
 
 func TestUserCalendarReplyControlsIsolationEvictionAndSettingsRepair(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, action := range []string{"cancel", "confirm-sent", "dismiss"} {
 		t.Run(action, func(t *testing.T) {
 			f, id := replyControlFixture(t, action)
@@ -96,6 +100,10 @@ func TestUserCalendarReplyControlsIsolationEvictionAndSettingsRepair(t *testing.
 }
 
 func TestUserCalendarReplyControlsPreserveUnknownAndReplacementReservations(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"legacy", "tampered-proof", "replacement", "missing", "failed"} {
 		t.Run(mode, func(t *testing.T) {
 			f, id := replyControlFixture(t, "cancel")
@@ -168,6 +176,10 @@ func TestUserCalendarReplyControlsPreserveUnknownAndReplacementReservations(t *t
 }
 
 func TestUserCalendarReplyControlsWriterWaitAndTriggerRollback(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, action := range []string{"cancel", "confirm-sent", "dismiss"} {
 		for _, mode := range []string{"attempt", "generation", "payload", "disabled", "account-deleting", "local-deleting", "trigger-ignore", "trigger-state", "trigger-nonce", "trigger-send"} {
 			t.Run(action+"/"+mode, func(t *testing.T) {
@@ -276,6 +288,10 @@ func TestUserCalendarReplyControlsWriterWaitAndTriggerRollback(t *testing.T) {
 }
 
 func TestUserCalendarReplyControlsRejectInFlightAndAmbiguousCancellation(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, status := range []string{storage.OutgoingSendSending, storage.OutgoingSendAmbiguous, storage.OutgoingSendSent} {
 		t.Run(status, func(t *testing.T) {
 			f, id := replyControlFixture(t, "cancel")
@@ -300,6 +316,10 @@ func TestUserCalendarReplyControlsRejectInFlightAndAmbiguousCancellation(t *test
 }
 
 func TestUserCalendarReplyControlsConfirmationOnlyAuthorizesCalendarFollowup(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"unchanged", "reconfigured"} {
 		t.Run(mode, func(t *testing.T) {
 			f, id := replyControlFixture(t, "confirm-sent")
@@ -359,6 +379,10 @@ func TestUserCalendarReplyControlsConfirmationOnlyAuthorizesCalendarFollowup(t *
 }
 
 func TestUserCalendarReplyControlsDismissAllowsSentPayloadCleanup(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f, id := replyControlFixture(t, "dismiss")
 	snapshot, err := f.accounts.SnapshotCalendarReplyControl(t.Context(), "alice", id)
 	if err != nil {

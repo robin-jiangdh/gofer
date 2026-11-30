@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"database/sql"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 
 	"github.com/cristianadrielbraun/gofer/internal/storage"
 )
@@ -18,6 +19,10 @@ func (s *UserCalendarSourceSnapshot) Service() *AccountServiceSnapshot { return 
 
 // The account is derived from the owner's selected source, not a form field.
 func (s *UserAccountStore) SnapshotCalendarSource(ctx context.Context, owner, id string) (*UserCalendarSourceSnapshot, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	snapshot := &UserCalendarSourceSnapshot{repository: s}
 	err := s.WithUser(ctx, owner, func(_ *AccountStore, db *storage.DB) error {
 		var err error
@@ -78,6 +83,10 @@ func (s *UserCalendarEventSnapshot) Source() storage.CalendarSource   { return s
 func (s *UserCalendarEventSnapshot) Service() *AccountServiceSnapshot { return s.service }
 
 func (s *UserAccountStore) SnapshotCalendarEvent(ctx context.Context, owner, id string) (*UserCalendarEventSnapshot, error) {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return nil, err
+	}
+
 	snapshot := &UserCalendarEventSnapshot{repository: s}
 	err := s.WithUser(ctx, owner, func(_ *AccountStore, db *storage.DB) error {
 		var err error

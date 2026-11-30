@@ -39,6 +39,11 @@ func (x userCalendarCreateTestTransport) RoundTrip(r *http.Request) (*http.Respo
 }
 
 func TestUserCalendarCreateNativeProviderReservationPublicationAndRecovery(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook", "caldav"} {
 		for _, mode := range []string{"confirmed", "lost-ack", "nonce-before-dispatch", "changed-after-dispatch", "cooldown-after-acceptance"} {
 			t.Run(provider+"/"+mode, func(t *testing.T) {
@@ -296,6 +301,11 @@ func TestUserCalendarCreateNativeProviderReservationPublicationAndRecovery(t *te
 }
 
 func TestUserCalendarMeetingOwnedOrganizerAndSchedulingAgent(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"server", "client", "smtp-missing", "principal-mismatch", "previous-none", "server-capability-lost"} {
 		t.Run(mode, func(t *testing.T) {
 			var mu sync.Mutex

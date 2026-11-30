@@ -38,6 +38,10 @@ SELECT 'newer-event',user_id,source_id,'newer','master','uid','newer-version','a
 }
 
 func TestUserCalendarPublicationOwnsIDsAndCompleteResultAcrossEviction(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, kind := range []storage.CalendarEventPublicationKind{storage.CalendarPublishUpdate, storage.CalendarPublishOnlineUpdate, storage.CalendarPublishSeriesConversion, storage.CalendarPublishDelete, storage.CalendarPublishResponse} {
 		t.Run(map[storage.CalendarEventPublicationKind]string{storage.CalendarPublishUpdate: "update", storage.CalendarPublishOnlineUpdate: "online", storage.CalendarPublishSeriesConversion: "conversion", storage.CalendarPublishDelete: "delete", storage.CalendarPublishResponse: "response"}[kind], func(t *testing.T) {
 			system, _, accounts, _ := newCalendarControlFixture(t)
@@ -130,6 +134,10 @@ func TestUserCalendarPublicationOwnsIDsAndCompleteResultAcrossEviction(t *testin
 }
 
 func TestUserCalendarPublicationSeriesAndDAVOccurrenceAtomicScope(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, kind := range []storage.CalendarEventPublicationKind{storage.CalendarPublishOccurrenceUpdate, storage.CalendarPublishOccurrenceDelete, storage.CalendarPublishSeriesUpdate, storage.CalendarPublishSeriesDelete} {
 		t.Run(map[storage.CalendarEventPublicationKind]string{storage.CalendarPublishOccurrenceUpdate: "occurrence-update", storage.CalendarPublishOccurrenceDelete: "occurrence-delete", storage.CalendarPublishSeriesUpdate: "series-update", storage.CalendarPublishSeriesDelete: "series-delete"}[kind], func(t *testing.T) {
 			_, _, accounts, _ := newCalendarControlFixture(t)
@@ -192,6 +200,10 @@ func TestUserCalendarPublicationSeriesAndDAVOccurrenceAtomicScope(t *testing.T) 
 }
 
 func TestUserCalendarPublicationWriterWaitRechecksEventConfigLifecycleAndGrant(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"event-same-version", "source", "service", "account", "owner", "grant"} {
 		t.Run(change, func(t *testing.T) {
 			system, _, accounts, owners := newCalendarControlFixture(t)
@@ -284,6 +296,10 @@ func TestUserCalendarPublicationWriterWaitRechecksEventConfigLifecycleAndGrant(t
 }
 
 func TestUserCalendarPublicationRejectsPartialAndMutatedCommits(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, fault := range []string{"ignore-selected", "ignore-series-member", "ignore-sibling-version", "mutate-details", "mutate-created", "change-source"} {
 		t.Run(fault, func(t *testing.T) {
 			_, _, accounts, _ := newCalendarControlFixture(t)
@@ -340,6 +356,10 @@ func TestUserCalendarPublicationRejectsPartialAndMutatedCommits(t *testing.T) {
 }
 
 func TestUserCalendarPublicationCopiesTimesBeforeWriterWaitAndRejectsUnbound(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, routing, accounts, _ := newCalendarControlFixture(t)
 	seedCalendarSyncEvents(t, accounts)
 	snapshot, err := accounts.SnapshotCalendarEvent(t.Context(), "alice", "same-event")
@@ -409,6 +429,10 @@ func TestUserCalendarPublicationCopiesTimesBeforeWriterWaitAndRejectsUnbound(t *
 }
 
 func TestCalendarMutationInvalidResultDoesNotWaitForWriter(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, _, accounts, _ := newCalendarControlFixture(t)
 	seedCalendarSyncEvents(t, accounts)
 	if err := accounts.WithUser(t.Context(), "alice", func(_ *AccountStore, db *storage.DB) error {
@@ -460,6 +484,10 @@ func TestCalendarMutationInvalidResultDoesNotWaitForWriter(t *testing.T) {
 // Adding guests to a CalDAV or JMAP event publishes the confirmed organizer and guest
 // list with the new version, not after the next sync.
 func TestUserCalendarCalDAVMeetingPublicationKeepsGuests(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{storage.CalendarSourceProviderCalDAV, storage.CalendarSourceProviderJMAP} {
 		t.Run(provider, func(t *testing.T) { testUserCalendarMeetingPublicationKeepsGuests(t, provider) })
 	}

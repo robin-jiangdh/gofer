@@ -146,6 +146,11 @@ func TestSyncGooglePeopleConnectionsUsesPeopleAPIAndStoresSource(t *testing.T) {
 }
 
 func TestPushContactToGmailAccountUsesPeopleAPIAndStoresSource(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	h, db := newGmailAPITestHandler(t, ctx)
 	contact, err := db.SaveContact(ctx, "default", models.Contact{

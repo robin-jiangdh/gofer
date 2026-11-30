@@ -28,6 +28,11 @@ func calendarTeamsPreviewFixture(t *testing.T) *Handler {
 	return h
 }
 func TestCalendarTeamsPreviewFinalizesSameEventAndRecoversLostResponses(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"business", "personal", "lost-create", "lost-save", "lost-local", "all-day", "recurring"} {
 		t.Run(mode, func(t *testing.T) {
 			h := calendarTeamsPreviewFixture(t)
@@ -270,6 +275,11 @@ func expectedTeamsSaveFailure(mode string) int {
 }
 
 func TestCalendarTeamsDraftCleanupRetriesAndProtectsChangedOrFinalizedEvents(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"abandoned", "lost-id", "changed-marker", "guests", "version", "changed-title", "missing", "saving-private", "saving-final"} {
 		t.Run(mode, func(t *testing.T) {
 			h := calendarTeamsPreviewFixture(t)
@@ -375,6 +385,11 @@ func TestCalendarTeamsDraftCleanupRetriesAndProtectsChangedOrFinalizedEvents(t *
 }
 
 func TestCalendarTeamsDiscardBeforePreparationNeverCreatesEvent(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	h := calendarTeamsPreviewFixture(t)
 	values := url.Values{"source_id": {"one-source"}, "draft_id": {"e45d9c4c-971f-4bff-b7f6-ac3babf30db6"}}
 	w := httptest.NewRecorder()

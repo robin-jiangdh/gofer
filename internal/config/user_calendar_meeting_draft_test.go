@@ -19,6 +19,10 @@ const ownedMeetConference = `{"conferenceId":"abc-defg-hij","entryPoints":[{"ent
 const ownedTeamsConference = `{"isOnlineMeeting":true,"joinUrl":"https://teams.microsoft.com/l/meetup-join/test/0"}`
 
 func TestUserCalendarMeetingCleanupDiscoveryIsBoundedOwnedAndReadOnly(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		t.Run(provider, func(t *testing.T) {
 			system, accounts, sources := ownedMeetingFixture(t, provider)
@@ -112,6 +116,10 @@ func TestUserCalendarMeetingCleanupDiscoveryIsBoundedOwnedAndReadOnly(t *testing
 }
 
 func TestUserCalendarMeetingCleanupDiscoveryLifecycleEligibility(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		t.Run(provider, func(t *testing.T) {
 			_, accounts, sources := ownedMeetingFixture(t, provider)
@@ -243,6 +251,10 @@ func readyMeetingDraft(t *testing.T, accounts *UserAccountStore, source *UserCal
 }
 
 func TestUserCalendarMeetingDraftOwnershipRecoveryAndTransitions(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		t.Run(provider, func(t *testing.T) {
 			system, accounts, sources := ownedMeetingFixture(t, provider)
@@ -327,6 +339,10 @@ func TestUserCalendarMeetingDraftOwnershipRecoveryAndTransitions(t *testing.T) {
 }
 
 func TestUserCalendarMeetingDraftPrincipalLegacyAndCopiedPayload(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		for _, mode := range []string{"principal", "collection", "legacy", "copied", "invalid-conference", "missing-guard", "missing-snapshot"} {
 			t.Run(provider+"/"+mode, func(t *testing.T) {
@@ -393,6 +409,10 @@ func TestUserCalendarMeetingDraftPrincipalLegacyAndCopiedPayload(t *testing.T) {
 }
 
 func TestUserCalendarMeetingDraftWriterWaitAndTriggerRollback(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		for _, operation := range []string{"begin", "publish"} {
 			modes := []string{"owner", "account", "settings", "source", "grant", "draft", "nonce", "trigger-row", "trigger-source", "trigger-reservation"}
@@ -536,6 +556,10 @@ func TestUserCalendarMeetingDraftWriterWaitAndTriggerRollback(t *testing.T) {
 }
 
 func TestUserCalendarMeetingDraftExpirationAndLateDiscard(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"expired-bind", "recent-expire", "saving-close"} {
 		t.Run(mode, func(t *testing.T) {
 			_, accounts, sources := ownedMeetingFixture(t, "outlook")
@@ -589,6 +613,10 @@ func TestUserCalendarMeetingDraftExpirationAndLateDiscard(t *testing.T) {
 }
 
 func TestUserCalendarMeetingDraftPrivateEventBinding(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"current", "foreign", "changed", "trigger", "missing", "string-target"} {
 		t.Run(mode, func(t *testing.T) {
 			_, accounts, sources := ownedMeetingFixture(t, "gmail")
@@ -664,6 +692,10 @@ func TestUserCalendarMeetingDraftPrivateEventBinding(t *testing.T) {
 }
 
 func TestUserCalendarMeetingDraftFinishRequiresCompletedOriginalCreate(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, accounts, sources := ownedMeetingFixture(t, "outlook")
 	guard := func() error { return nil }
 	d := readyMeetingDraft(t, accounts, sources["alice"])
@@ -719,6 +751,10 @@ func TestUserCalendarMeetingDraftFinishRequiresCompletedOriginalCreate(t *testin
 }
 
 func TestUserCalendarMeetingDraftFinishRechecksWriterWaitAndTriggers(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"target", "draft", "source", "grant", "trigger-target", "trigger-draft"} {
 		t.Run(mode, func(t *testing.T) {
 			_, accounts, sources := ownedMeetingFixture(t, "outlook")

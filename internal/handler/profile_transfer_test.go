@@ -38,9 +38,9 @@ func newProfileTestHandler(t *testing.T) *Handler {
 	return &Handler{db: db, accountStore: store}
 }
 
-// seedProfileSource builds a profile with an IMAP account using every
-// service, an Outlook account, a signature, preferences and contacts.
-func seedProfileSource(t *testing.T, h *Handler) (imapID, outlookID string) {
+// seedProfileSource keeps the profile round-trip coverage on the live IMAP
+// surface. Disabled services remain below for an explicit re-enable.
+func seedProfileSource(t *testing.T, h *Handler) (imapID, otherID string) {
 	t.Helper()
 	ctx := t.Context()
 	imap, err := h.accountStore.CreateAccount(ctx, "default", &models.CreateAccountRequest{
@@ -61,37 +61,42 @@ func seedProfileSource(t *testing.T, h *Handler) (imapID, outlookID string) {
 	}, "carddav-secret-value"); err != nil {
 		t.Fatalf("save contact sync: %v", err)
 	}
-	if err := h.accountStore.SaveCalDAVConfig(ctx, "default", imap.ID, "https://cal.example.test/", "", "", true); err != nil {
-		t.Fatalf("save CalDAV: %v", err)
-	}
-	if err := h.db.ReplaceCalendarSources(ctx, "default", imap.ID, "caldav", []storage.CalendarSource{
-		{RemoteID: "/cal/work/", Name: "Work", IsSelected: true},
-		{RemoteID: "/cal/holidays/", Name: "Holidays", IsSelected: true},
-		{RemoteID: "/cal/archive/", Name: "Archive"},
-	}); err != nil {
-		t.Fatalf("save calendars: %v", err)
-	}
-	sources, err := h.db.ListCalendarSourcesForAccount(ctx, "default", imap.ID)
-	if err != nil {
-		t.Fatalf("list calendars: %v", err)
-	}
-	for _, source := range sources {
-		if source.RemoteID == "/cal/holidays/" {
-			if err := h.db.SetCalendarSourceVisibility(ctx, "default", source.ID, false); err != nil {
-				t.Fatalf("hide calendar: %v", err)
+	if providers.AllowedProvider(providers.CalendarEntry) == nil {
+		if err := h.accountStore.SaveCalDAVConfig(ctx, "default", imap.ID, "https://cal.example.test/", "", "", true); err != nil {
+			t.Fatalf("save CalDAV: %v", err)
+		}
+		if err := h.db.ReplaceCalendarSources(ctx, "default", imap.ID, "caldav", []storage.CalendarSource{
+			{RemoteID: "/cal/work/", Name: "Work", IsSelected: true},
+			{RemoteID: "/cal/holidays/", Name: "Holidays", IsSelected: true},
+			{RemoteID: "/cal/archive/", Name: "Archive"},
+		}); err != nil {
+			t.Fatalf("save calendars: %v", err)
+		}
+		sources, err := h.db.ListCalendarSourcesForAccount(ctx, "default", imap.ID)
+		if err != nil {
+			t.Fatalf("list calendars: %v", err)
+		}
+		for _, source := range sources {
+			if source.RemoteID == "/cal/holidays/" {
+				if err := h.db.SetCalendarSourceVisibility(ctx, "default", source.ID, false); err != nil {
+					t.Fatalf("hide calendar: %v", err)
+				}
+			}
+			if source.RemoteID == "/cal/work/" {
+				if err := h.db.SetCalendarSourceColor(ctx, "default", source.ID, storage.CalendarColorChange{Color: "#ef4444"}); err != nil {
+					t.Fatalf("pick a color for the calendar: %v", err)
+				}
 			}
 		}
-		if source.RemoteID == "/cal/work/" {
-			if err := h.db.SetCalendarSourceColor(ctx, "default", source.ID, storage.CalendarColorChange{Color: "#ef4444"}); err != nil {
-				t.Fatalf("pick a color for the calendar: %v", err)
-			}
-		}
+
 	}
 
+	// A second IMAP account is deliberately not selected during import. This
+	// keeps the cross-account reference/drop coverage without mailbox OAuth.
 	if _, err := h.db.Write().Exec(`
-		INSERT INTO accounts (id, user_id, provider, provider_account_id, email_address, display_name, auth_method)
-		VALUES ('outlook-account', 'default', 'outlook', 'subject-id', 'sam@outlook.example.test', 'Sam Example', 'oauth2')`); err != nil {
-		t.Fatalf("insert Outlook account: %v", err)
+  INSERT INTO accounts (id, user_id, provider, email_address, display_name, auth_method, imap_host, imap_port, imap_tls_mode, smtp_host, smtp_port, smtp_tls_mode, username)
+  VALUES ('other-account', 'default', 'imap', 'sam@mail.example.test', 'Sam Example', 'plain', 'imap.example.test', 993, 'tls', 'smtp.example.test', 465, 'tls', 'sam')`); err != nil {
+		t.Fatalf("insert second IMAP account: %v", err)
 	}
 
 	signature, err := h.db.SaveSignature(ctx, "default", models.Signature{Name: "Work", HTMLBody: "<p>Robin</p>", TextBody: "Robin"})
@@ -126,16 +131,16 @@ func seedProfileSource(t *testing.T, h *Handler) (imapID, outlookID string) {
 	if err := h.db.SetUISettings(ctx, "default", map[string]string{
 		"theme":                     "light",
 		"theme_style":               "minimal",
-		"sidebar_account_collapsed": `{"` + imap.ID + `":true,"outlook-account":true}`,
+		"sidebar_account_collapsed": `{"` + imap.ID + `":true,"other-account":true}`,
 		"unified_folder_inbox_account_" + imap.ID + "_enabled": "false",
-		"unified_folder_inbox_account_outlook-account_enabled": "false",
+		"unified_folder_inbox_account_other-account_enabled":   "false",
 		"sidebar_folder_collapsed":                             `{"` + imap.ID + `:` + imap.ID + `_f_0011aabb":true}`,
 	}); err != nil {
 		t.Fatalf("save UI settings: %v", err)
 	}
 	if err := h.db.SetSettings(ctx, "default", map[string]string{
 		"sync_interval_minutes": "15",
-		"idle_folders":          `{"` + imap.ID + `":["inbox","` + imap.ID + `_f_0011aabb"],"outlook-account":["none"]}`,
+		"idle_folders":          `{"` + imap.ID + `":["inbox","` + imap.ID + `_f_0011aabb"],"other-account":["none"]}`,
 		storage.RemoteContentSenderSettingPrefix + strings.Repeat("ab", 32): "1",
 	}); err != nil {
 		t.Fatalf("save settings: %v", err)
@@ -144,7 +149,7 @@ func seedProfileSource(t *testing.T, h *Handler) (imapID, outlookID string) {
 	if _, err := h.db.SaveContact(ctx, "default", models.Contact{Name: "Jordan Sample", Email: "jordan@example.test", Phone: "+1 555 0100", Organization: "Sample Co"}); err != nil {
 		t.Fatalf("save contact: %v", err)
 	}
-	return imap.ID, "outlook-account"
+	return imap.ID, "other-account"
 }
 
 func exportProfileForTest(t *testing.T, h *Handler, includeContacts bool) []byte {
@@ -170,7 +175,7 @@ func TestProfileExportLeavesOutCredentialsAndAccountIDs(t *testing.T) {
 			t.Fatalf("export contains %q", secret)
 		}
 	}
-	if strings.Contains(data, imapID) || strings.Contains(data, "outlook-account") {
+	if strings.Contains(data, imapID) || strings.Contains(data, "other-account") {
 		t.Fatalf("export names account IDs instead of placeholders: %s", data)
 	}
 	if !strings.Contains(data, "Jordan Sample") {
@@ -200,13 +205,13 @@ func TestProfileImportAddsAccountsWaitingForReconnect(t *testing.T) {
 	}
 	options := profileImportOptions{Preferences: true, Signatures: true, Contacts: true, Accounts: map[string]bool{}}
 	for _, account := range file.Accounts {
-		options.Accounts[account.Ref] = true
+		options.Accounts[account.Ref] = account.EmailAddress == "robin@mail.example.test"
 	}
 	result, err := target.importProfile(ctx, "default", file, options)
 	if err != nil {
 		t.Fatalf("importProfile() error = %v", err)
 	}
-	// Outlook sign-in is not set up on the target, so only the IMAP account is added.
+	// Only the first account is selected; references to the other are dropped.
 	if !slices.Equal(result.Accounts, []string{"robin@mail.example.test"}) || len(result.AccountFailures) != 0 {
 		t.Fatalf("imported accounts = %v, failures = %v", result.Accounts, result.AccountFailures)
 	}
@@ -243,25 +248,30 @@ func TestProfileImportAddsAccountsWaitingForReconnect(t *testing.T) {
 	if edit.ContactSync.BaseURL != "https://dav.example.test/" || edit.ContactSync.Enabled || edit.ContactSync.HasPassword || len(edit.ContactSync.AddressBooks) != 1 {
 		t.Fatalf("imported contact sync = %+v", edit.ContactSync)
 	}
-	if edit.CalendarSync.CalDAVBaseURL != "https://cal.example.test/" || !edit.CalendarSync.CalDAVUseAccountCredentials || len(edit.CalendarSync.Sources) != 3 {
-		t.Fatalf("imported calendar sync = %+v", edit.CalendarSync)
+	if providers.AllowedProvider(providers.CalendarEntry) == nil {
+		if edit.CalendarSync.CalDAVBaseURL != "https://cal.example.test/" || !edit.CalendarSync.CalDAVUseAccountCredentials || len(edit.CalendarSync.Sources) != 3 {
+			t.Fatalf("imported calendar sync = %+v", edit.CalendarSync)
+		}
+		imported, err := target.db.ListCalendarSourcesForAccount(ctx, "default", account.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hidden := map[string]bool{}
+		chosen := map[string]string{}
+		for _, source := range imported {
+			hidden[source.Name] = source.IsHidden
+			chosen[source.Name] = source.ChosenColor
+		}
+		if !hidden["Holidays"] || hidden["Work"] {
+			t.Fatalf("calendar visibility = %v", hidden)
+		}
+		if chosen["Work"] != "#ef4444" || chosen["Holidays"] != "" {
+			t.Fatalf("calendar colors picked in Gofer = %v", chosen)
+		}
+	} else if edit.CalendarSync.SourceCount != 0 || edit.CalendarSync.Enabled {
+		t.Fatalf("IMAP profile enabled calendars: %+v", edit.CalendarSync)
 	}
-	imported, err := target.db.ListCalendarSourcesForAccount(ctx, "default", account.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	hidden := map[string]bool{}
-	chosen := map[string]string{}
-	for _, source := range imported {
-		hidden[source.Name] = source.IsHidden
-		chosen[source.Name] = source.ChosenColor
-	}
-	if !hidden["Holidays"] || hidden["Work"] {
-		t.Fatalf("calendar visibility = %v", hidden)
-	}
-	if chosen["Work"] != "#ef4444" || chosen["Holidays"] != "" {
-		t.Fatalf("calendar colors picked in Gofer = %v", chosen)
-	}
+
 	if len(edit.Signatures) != 1 || edit.SignatureSettings.NewSignatureID != edit.Signatures[0].ID || !edit.SignatureSettings.NewEnabled {
 		t.Fatalf("signatures = %+v, settings = %+v", edit.Signatures, edit.SignatureSettings)
 	}
@@ -331,12 +341,15 @@ func TestProfileImportAddsAccountsWaitingForReconnect(t *testing.T) {
 		t.Fatalf("GetAccounts() error = %v", err)
 	}
 	account = accounts[0]
-	if !account.EmailSyncEnabled || !account.ContactSyncEnabled || !account.CalendarSyncEnabled || account.ReconnectPending {
+	if !account.EmailSyncEnabled || !account.ContactSyncEnabled || account.CalendarSyncEnabled != (providers.AllowedProvider(providers.CalendarEntry) == nil) || account.ReconnectPending {
 		t.Fatalf("reconnected account = %+v", account)
 	}
 	sources, err := target.db.ListCalendarSourcesForAccount(ctx, "default", account.ID)
 	if err != nil {
 		t.Fatalf("ListCalendarSourcesForAccount() error = %v", err)
+	}
+	if providers.AllowedProvider(providers.CalendarEntry) != nil && len(sources) != 0 {
+		t.Fatalf("IMAP-only sources = %+v", sources)
 	}
 	for _, source := range sources {
 		if want := source.RemoteID != "/cal/archive/"; source.IsSelected != want {
@@ -365,7 +378,7 @@ func TestProfileImportTwiceAddsNothingNew(t *testing.T) {
 	target := newProfileTestHandler(t)
 	options := profileImportOptions{Preferences: true, Signatures: true, Contacts: true, Accounts: map[string]bool{}}
 	for _, account := range file.Accounts {
-		options.Accounts[account.Ref] = true
+		options.Accounts[account.Ref] = account.EmailAddress == "robin@mail.example.test"
 	}
 	if _, err := target.importProfile(t.Context(), "default", file, options); err != nil {
 		t.Fatal(err)
@@ -535,7 +548,9 @@ func TestProfileImportReplacesConnectedAccountSettings(t *testing.T) {
 	}
 	options := profileImportOptions{Signatures: true, Accounts: map[string]bool{}, AccountActions: map[string]string{}}
 	for _, account := range file.Accounts {
-		options.AccountActions[account.Ref] = profileConflictReplace
+		if account.EmailAddress == "robin@mail.example.test" {
+			options.AccountActions[account.Ref] = profileConflictReplace
+		}
 	}
 	result, err := target.importProfile(ctx, "default", file, options)
 	if err != nil {
@@ -570,7 +585,7 @@ func TestProfileImportReplacesConnectedAccountSettings(t *testing.T) {
 	for _, source := range sources {
 		state[source.RemoteID] = fmt.Sprintf("%t/%t", source.IsSelected, source.IsHidden)
 	}
-	if state["/cal/work/"] != "true/false" || state["/cal/holidays/"] != "true/true" || state["/cal/archive/"] != "false/false" {
+	if providers.AllowedProvider(providers.CalendarEntry) == nil && (state["/cal/work/"] != "true/false" || state["/cal/holidays/"] != "true/true" || state["/cal/archive/"] != "false/false") {
 		t.Fatalf("calendars = %v", state)
 	}
 	edit, err := target.accountStore.GetEditData(ctx, current.ID)
@@ -593,6 +608,18 @@ func TestProfileImportWaitsForEachSeparateLogin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	calendarEnabled := providers.AllowedProvider(providers.CalendarEntry) == nil
+	if !calendarEnabled {
+		file.Accounts[0].Calendar = nil
+	}
+	wantNeeds := []string{"mail", "contacts"}
+	wantAfterContacts := []string{"mail"}
+	wantAfterMail := []string{}
+	if calendarEnabled {
+		wantNeeds = append(wantNeeds, "calendar")
+		wantAfterContacts = append(wantAfterContacts, "calendar")
+		wantAfterMail = []string{"calendar"}
+	}
 	target := newProfileTestHandler(t)
 	ctx := t.Context()
 	if _, err := target.importProfile(ctx, "default", file, profileImportOptions{Accounts: map[string]bool{"@account:1@": true}}); err != nil {
@@ -607,11 +634,11 @@ func TestProfileImportWaitsForEachSeparateLogin(t *testing.T) {
 		return accounts[0]
 	}
 	id := account().ID
-	if needs := account().ReconnectNeeds; !slices.Equal(needs, []string{"mail", "contacts", "calendar"}) {
+	if needs := account().ReconnectNeeds; !slices.Equal(needs, wantNeeds) {
 		t.Fatalf("needs = %v", needs)
 	}
 	edit, err := target.accountStore.GetEditData(ctx, id)
-	if err != nil || !edit.ReconnectSMTP || !edit.ReconnectContacts || !edit.ReconnectCalendar {
+	if err != nil || !edit.ReconnectSMTP || !edit.ReconnectContacts || edit.ReconnectCalendar != calendarEnabled {
 		t.Fatalf("edit data = %+v, %v", edit, err)
 	}
 
@@ -625,7 +652,7 @@ func TestProfileImportWaitsForEachSeparateLogin(t *testing.T) {
 	}
 
 	// Contacts first: only contacts turn on.
-	if remaining, _, err := target.resolveImportedLogin(ctx, "default", id, storage.ImportedLoginContacts); err != nil || !slices.Equal(remaining, []string{"mail", "calendar"}) {
+	if remaining, _, err := target.resolveImportedLogin(ctx, "default", id, storage.ImportedLoginContacts); err != nil || !slices.Equal(remaining, wantAfterContacts) {
 		t.Fatalf("after contacts: %v, %v", remaining, err)
 	}
 	if current := account(); !current.ContactSyncEnabled || current.EmailSyncEnabled || current.CalendarSyncEnabled || !current.ReconnectPending {
@@ -636,28 +663,32 @@ func TestProfileImportWaitsForEachSeparateLogin(t *testing.T) {
 	if err := target.resolveImportedMailLogin(recorder, ctx, "default", id, &models.CreateAccountRequest{Password: "invented", SmtpPassword: "invented"}); err != nil {
 		t.Fatal(err)
 	}
-	if recorder.Header().Get("X-Gofer-Reconnect-Resolved") != "mail" || recorder.Header().Get("X-Gofer-Reconnect-Remaining") != "calendar" {
+	if recorder.Header().Get("X-Gofer-Reconnect-Resolved") != "mail" || recorder.Header().Get("X-Gofer-Reconnect-Remaining") != strings.Join(wantAfterMail, ",") {
 		t.Fatalf("headers = %v", recorder.Header())
 	}
-	if current := account(); !current.EmailSyncEnabled || current.CalendarSyncEnabled || !slices.Equal(current.ReconnectNeeds, []string{"calendar"}) {
+	if current := account(); !current.EmailSyncEnabled || current.CalendarSyncEnabled || !slices.Equal(current.ReconnectNeeds, wantAfterMail) {
 		t.Fatalf("after mail: %+v", current)
 	}
 
-	if remaining, _, err := target.resolveImportedLogin(ctx, "default", id, storage.ImportedLoginCalendar); err != nil || len(remaining) != 0 {
-		t.Fatalf("after calendar: %v, %v", remaining, err)
-	}
-	current := account()
-	if !current.CalendarSyncEnabled || current.ReconnectPending {
-		t.Fatalf("after calendar: %+v", current)
-	}
-	sources, err := target.db.ListCalendarSourcesForAccount(ctx, "default", id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, source := range sources {
-		if source.IsSelected != (source.RemoteID == "/cal/pat/") {
-			t.Fatalf("calendar %s selected = %t", source.RemoteID, source.IsSelected)
+	if calendarEnabled {
+		if remaining, _, err := target.resolveImportedLogin(ctx, "default", id, storage.ImportedLoginCalendar); err != nil || len(remaining) != 0 {
+			t.Fatalf("after calendar: %v, %v", remaining, err)
 		}
+		current := account()
+		if !current.CalendarSyncEnabled || current.ReconnectPending {
+			t.Fatalf("after calendar: %+v", current)
+		}
+		sources, err := target.db.ListCalendarSourcesForAccount(ctx, "default", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, source := range sources {
+			if source.IsSelected != (source.RemoteID == "/cal/pat/") {
+				t.Fatalf("calendar %s selected = %t", source.RemoteID, source.IsSelected)
+			}
+		}
+	} else if current := account(); current.ReconnectPending || current.CalendarSyncEnabled {
+		t.Fatalf("after separate IMAP logins: %+v", current)
 	}
 }
 
@@ -673,6 +704,11 @@ func TestProfileImportGmailWaitsForSignIn(t *testing.T) {
 // back as a JMAP account waiting for its password. A profile from before
 // JMAP support, without the session URL, neither adds nor replaces one.
 func TestProfileJMAPAccountRoundTrip(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "jmap") {
+		return
+	}
+
 	ctx := t.Context()
 	const sessionURL = "https://jmap.example.test/.well-known/jmap"
 	source := newProfileTestHandler(t)
@@ -797,6 +833,11 @@ func TestCardDAVConfigFallsBackToTheMailboxPassword(t *testing.T) {
 // Calendars read over JMAP come back as JMAP calendars, selected once the
 // mailbox login is entered, with no CalDAV setup of their own.
 func TestProfileJMAPCalendarsRoundTrip(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	ctx := t.Context()
 	source := newProfileTestHandler(t)
 	created, err := source.accountStore.CreateAccount(ctx, "default", &models.CreateAccountRequest{
@@ -851,6 +892,11 @@ func TestProfileJMAPCalendarsRoundTrip(t *testing.T) {
 // A calendar-only account goes into a profile without its password, comes
 // back waiting for it, and is known again by its login on its server.
 func TestProfileCalendarOnlyAccountRoundTrip(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	ctx := t.Context()
 	source := newProfileTestHandler(t)
 	created, err := source.accountStore.CreateAccount(ctx, "default", &models.CreateAccountRequest{
@@ -957,7 +1003,7 @@ func TestProfileWithLocalFolders(t *testing.T) {
 	target := newProfileTestHandler(t)
 	options := profileImportOptions{Preferences: true, Accounts: map[string]bool{}}
 	for _, account := range old.Accounts {
-		options.Accounts[account.Ref] = true
+		options.Accounts[account.Ref] = account.EmailAddress == "robin@mail.example.test"
 	}
 	if _, err := target.importProfile(t.Context(), "default", old, options); err != nil {
 		t.Fatal(err)
@@ -1026,7 +1072,7 @@ func TestProfileCarriesMailRules(t *testing.T) {
 	}
 	options := profileImportOptions{Rules: true, Accounts: map[string]bool{}}
 	for _, account := range file.Accounts {
-		options.Accounts[account.Ref] = true
+		options.Accounts[account.Ref] = account.EmailAddress == "robin@mail.example.test"
 	}
 	result, err := target.importProfile(ctx, "default", file, options)
 	if err != nil {

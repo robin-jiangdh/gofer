@@ -30,7 +30,7 @@ type gmailAPIDraftResponse struct {
 }
 
 func gmailAPIMailRuntimeEnabled() bool {
-	return true
+	return providers.AllowedProvider(providers.ProviderGmail) == nil
 }
 
 func (h *Handler) shouldUseGmailAPIMailRuntime(provider string) bool {

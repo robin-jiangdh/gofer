@@ -13,6 +13,11 @@ import (
 )
 
 func TestHandleUpdateAccountServiceDoesNotEnableCalendarWithoutSources(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	db, err := storage.New(t.TempDir() + "/gofer.db")
 	if err != nil {
 		t.Fatalf("storage.New() error = %v", err)

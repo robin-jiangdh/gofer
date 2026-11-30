@@ -371,6 +371,11 @@ func TestMessageMutationWorkerStopsIMAPDeleteAfterUIDValidityChange(t *testing.T
 }
 
 func TestMessageMutationWorkerTreatsMissingGmailDeleteAsSuccess(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := t.Context()
 	h, db := newGmailAPITestHandler(t, ctx)
 	messageID := seedGmailAPIMessage(t, ctx, db, []storage.UpsertFolderInput{{

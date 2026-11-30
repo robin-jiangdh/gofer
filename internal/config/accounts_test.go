@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/cristianadrielbraun/gofer/internal/models"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"github.com/cristianadrielbraun/gofer/internal/storage"
 )
 
@@ -201,13 +202,12 @@ func TestCreateAccountPurgesPendingDeletingAccount(t *testing.T) {
 		t.Fatalf("insert old folder: %v", err)
 	}
 
-	account, err := store.CreateAccount(ctx, "default", &models.CreateAccountRequest{
-		Provider:     "gmail",
-		EmailAddress: email,
-		DisplayName:  "Fresh Gmail",
-		Username:     email,
-		AuthMethod:   "oauth2",
-	})
+	if _, err := store.CreateAccount(ctx, "default", &models.CreateAccountRequest{Provider: "gmail", EmailAddress: email}); !errors.Is(err, providers.ErrProviderDisabled) {
+		t.Fatal(err)
+	}
+	req := secureAccountStoreTestRequest(email)
+	req.DisplayName = "Fresh IMAP"
+	account, err := store.CreateAccount(ctx, "default", req)
 	if err != nil {
 		t.Fatalf("CreateAccount() error = %v", err)
 	}
@@ -220,8 +220,8 @@ func TestCreateAccountPurgesPendingDeletingAccount(t *testing.T) {
 	if err := db.Read().QueryRowContext(ctx, `SELECT is_deleting, display_name FROM accounts WHERE id = ?`, accountID).Scan(&isDeleting, &displayName); err != nil {
 		t.Fatalf("query account: %v", err)
 	}
-	if isDeleting != 0 || displayName != "Fresh Gmail" {
-		t.Fatalf("account state = deleting %d name %q, want active Fresh Gmail", isDeleting, displayName)
+	if isDeleting != 0 || displayName != "Fresh IMAP" {
+		t.Fatalf("account state = deleting %d name %q, want active Fresh IMAP", isDeleting, displayName)
 	}
 
 	var folderCount int
@@ -234,6 +234,10 @@ func TestCreateAccountPurgesPendingDeletingAccount(t *testing.T) {
 }
 
 func TestOutlookAccountCreateAndUpdateClearMailTransportSettings(t *testing.T) {
+	if stage6cProviderDisabled(t, "outlook") {
+		return
+	}
+
 	ctx := context.Background()
 	db, store := newAccountStoreTestStore(t)
 	seedAccountStoreTestUser(t, ctx, db)
@@ -314,6 +318,10 @@ func TestGetAccountByIDIgnoresDeletingAccount(t *testing.T) {
 }
 
 func TestCalendarSyncConfigTracksSelectedSources(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db, store := newAccountStoreTestStore(t)
 	seedAccountStoreTestUser(t, ctx, db)
@@ -641,6 +649,10 @@ func TestCreateAccountReportsAnAlreadyConnectedMailbox(t *testing.T) {
 }
 
 func TestJMAPAccountKeepsSessionURLAndPasswordWithoutMailTransports(t *testing.T) {
+	if stage6cProviderDisabled(t, "jmap") {
+		return
+	}
+
 	ctx := context.Background()
 	db, store := newAccountStoreTestStore(t)
 	seedAccountStoreTestUser(t, ctx, db)
@@ -698,6 +710,10 @@ func TestJMAPAccountKeepsSessionURLAndPasswordWithoutMailTransports(t *testing.T
 }
 
 func TestJMAPAccountRejectsInvalidSessionURLs(t *testing.T) {
+	if stage6cProviderDisabled(t, "jmap") {
+		return
+	}
+
 	ctx := context.Background()
 	db, store := newAccountStoreTestStore(t)
 	seedAccountStoreTestUser(t, ctx, db)
@@ -740,6 +756,10 @@ func TestNonJMAPAccountDropsSessionURL(t *testing.T) {
 }
 
 func TestJMAPAccountConfigReadsExceptionsForTheSessionServer(t *testing.T) {
+	if stage6cProviderDisabled(t, "jmap") {
+		return
+	}
+
 	ctx := context.Background()
 	db, store := newAccountStoreTestStore(t)
 	seedAccountStoreTestUser(t, ctx, db)

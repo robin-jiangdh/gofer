@@ -2,7 +2,9 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -110,6 +112,11 @@ func (s *emptyDAVServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // A server with an empty calendar home is signed in to, not taken for no
 // server; a calendar is made there with MKCALENDAR and comes back ticked.
 func TestCalendarOnlyAccountCreatesCalendar(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	dav := newEmptyDAVServer()
 	f := newUserContactPushFixture(t, "carddav", dav)
 	form := url.Values{"service": {"calendar"}, "server_url": {f.server.URL}, "username": {"dav-user"}, "password": {"dav-pass"}}
@@ -145,6 +152,11 @@ func TestCalendarOnlyAccountCreatesCalendar(t *testing.T) {
 // An address book is made with an extended MKCOL, ticked and made the
 // default, keeping what was ticked before.
 func TestContactsOnlyAccountCreatesAddressBook(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "dav") {
+		return
+	}
+
 	dav := newEmptyDAVServer()
 	dav.collections["/books/family/"] = "Family"
 	f := newUserContactPushFixture(t, "carddav", dav)
@@ -177,21 +189,20 @@ func TestContactsOnlyAccountCreatesAddressBook(t *testing.T) {
 func TestDAVCreateRefused(t *testing.T) {
 	dav := newEmptyDAVServer()
 	dav.refuse = true
-	server := httptest.NewServer(dav)
-	defer server.Close()
-	allowLocalDAVServers(t)
+	server := &httptest.Server{URL: "https://contacts.example.test"}
+	useContactStoreDAV(t, dav)
 
 	create := &davCreate{Name: "Home"}
 	_, err := discoverCalDAVCalendars(context.Background(), server.URL, "dav-user", "dav-pass", "", "", create)
-	if err == nil || !strings.Contains(err.Error(), "403") || !strings.Contains(err.Error(), "turned off") {
+	if !errors.Is(err, providers.ErrProviderDisabled) || err.Error() != providers.CalendarDisabledMessage {
 		t.Fatalf("err = %v", err)
 	}
-	if len(dav.bodies) != 1 {
-		t.Fatalf("asked %d times, want once", len(dav.bodies))
+	if len(dav.bodies) != 0 {
+		t.Fatalf("asked %d times, want no CalDAV requests", len(dav.bodies))
 	}
 	create = &davCreate{Name: "Home"}
 	_, err = discoverCardDAVAddressBooksCandidates(context.Background(), []string{server.URL}, "dav-user", "dav-pass", nil, false, create)
-	if err == nil || !strings.Contains(err.Error(), "address book") || len(dav.bodies) != 2 {
+	if err == nil || !strings.Contains(err.Error(), "address book") || len(dav.bodies) != 1 {
 		t.Fatalf("err = %v, asked %d times", err, len(dav.bodies))
 	}
 }
@@ -199,6 +210,10 @@ func TestDAVCreateRefused(t *testing.T) {
 // A WebDAV folder that names no calendar home is still no CalDAV server,
 // even though listing it works.
 func TestCalDAVDiscoveryNeedsReportedHome(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(207)
 		fmt.Fprintf(w, `<d:multistatus xmlns:d="DAV:"><d:response><d:href>%s</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`, r.URL.Path)
@@ -239,6 +254,11 @@ func TestDAVCreateFromForm(t *testing.T) {
 // Calendar sync signs in to an empty CalDAV server, keeps its settings, and
 // offers to create a calendar, which is then saved selected.
 func TestCalendarSyncCreatesCalDAVCalendar(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	dav := newEmptyDAVServer()
 	server := httptest.NewServer(dav)
 	defer server.Close()
@@ -295,6 +315,11 @@ func TestCalendarSyncCreatesCalDAVCalendar(t *testing.T) {
 // A CalDAV calendar is renamed with PROPPATCH and deleted with DELETE on its
 // server, and Gofer's list follows.
 func TestCalendarRenameAndDeleteOnCalDAV(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	dav := newEmptyDAVServer()
 	dav.collections["/calendars/home/"] = "Home"
 	dav.collections["/calendars/club/"] = "Club"
@@ -370,6 +395,11 @@ func TestCalendarRenameAndDeleteOnCalDAV(t *testing.T) {
 // A contacts-only account's dialog renames and deletes address books on
 // their server, keeping what was ticked.
 func TestContactsOnlyAccountRenamesAndDeletesAddressBooks(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "dav") {
+		return
+	}
+
 	dav := newEmptyDAVServer()
 	dav.collections["/books/family/"] = "Family"
 	dav.collections["/books/work/"] = "Work"

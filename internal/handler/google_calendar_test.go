@@ -112,6 +112,11 @@ func TestListGoogleCalendarEventsPaginatesAndNormalizes(t *testing.T) {
 }
 
 func TestHandleDiscoverAccountCalendarsStoresSourcesAndRendersStatus(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
 		t.Fatalf("storage.New() error = %v", err)
@@ -181,6 +186,11 @@ func TestHandleDiscoverAccountCalendarsStoresSourcesAndRendersStatus(t *testing.
 // is listed selected; an older grant is told to reconnect, and the panel says
 // so.
 func TestHandleDiscoverAccountCalendarsCreatesGoogleCalendar(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, test := range []struct {
 		name, scopes string
 		allowed      bool

@@ -237,6 +237,11 @@ func newGmailOutgoingTestHandler(t *testing.T, gmailFrom string) (*Handler, *sto
 }
 
 func TestOutgoingWorkerDeliversStoredGmailSnapshot(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	h, db, fake := newGmailOutgoingTestHandler(t, "user@example.com")
 	events := h.syncer.Events().Subscribe()
@@ -289,6 +294,11 @@ func sentResultEvent(t *testing.T, events chan mailpkg.Event) mailpkg.Event {
 }
 
 func TestOutgoingWorkerWarnsWhenGmailChangesFrom(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	h, _, _ := newGmailOutgoingTestHandler(t, "User <user@example.com>")
 	events := h.syncer.Events().Subscribe()
@@ -320,6 +330,11 @@ func TestOutlookSendAsRefusalIsExplained(t *testing.T) {
 }
 
 func TestOutgoingWorkerRetriesTemporaryGmailFailureWithSameSnapshot(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {

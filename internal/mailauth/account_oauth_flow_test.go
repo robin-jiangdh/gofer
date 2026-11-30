@@ -22,6 +22,10 @@ func newAccountOAuthFlowTestManager(t *testing.T, enabled bool) (*Manager, *stor
 }
 
 func TestAccountOAuthFlowIsBoundToUserSessionAndSingleUse(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	manager, db := newAccountOAuthFlowTestManager(t, true)
 	if _, err := db.Write().ExecContext(ctx, `
@@ -69,6 +73,10 @@ func TestAccountOAuthFlowIsBoundToUserSessionAndSingleUse(t *testing.T) {
 }
 
 func TestAccountOAuthFlowRejectsAndDeletesExpiredState(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	manager, db := newAccountOAuthFlowTestManager(t, true)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO users (id, username, username_normalized, name) VALUES ('user', 'user', 'user', 'User')`); err != nil {
@@ -95,6 +103,10 @@ func TestAccountOAuthFlowRejectsAndDeletesExpiredState(t *testing.T) {
 }
 
 func TestAccountOAuthFlowWorksForSingleUserDefaultAccount(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	manager, db := newAccountOAuthFlowTestManager(t, false)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO users (id, username, username_normalized, name) VALUES ('default', 'default', 'default', 'Local User')`); err != nil {

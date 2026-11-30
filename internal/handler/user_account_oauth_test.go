@@ -182,6 +182,11 @@ func assertOAuthSuccess(t *testing.T, r *httptest.ResponseRecorder) {
 }
 
 func TestUserOAuthOnboardingReconnectAndEditing(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMailboxOAuthDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		t.Run(provider, func(t *testing.T) {
 			f := newUserOAuthFixture(t, nil)
@@ -244,6 +249,11 @@ func TestUserOAuthOnboardingReconnectAndEditing(t *testing.T) {
 }
 
 func TestUserOAuthRejectsStateAndIdentityConfusion(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMailboxOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserOAuthFixture(t, nil)
 	state := f.start(t, "alice", "gmail", "add")
 	if rec := f.callback("bob", "gmail", state, "bob-grant"); !strings.Contains(rec.Header().Get("Location"), "oauth_session_mismatch") {
@@ -290,6 +300,11 @@ func TestUserOAuthRejectsStateAndIdentityConfusion(t *testing.T) {
 }
 
 func TestUserOAuthCredentialSaveFailureCanRecover(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMailboxOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserOAuthFixture(t, nil)
 	if _, err := f.h.db.Write().Exec(`CREATE TRIGGER reject_test_grant BEFORE INSERT ON gofer_mailbox_credentials BEGIN SELECT RAISE(ABORT,'injected grant failure'); END`); err != nil {
 		t.Fatal(err)
@@ -316,6 +331,11 @@ func TestUserOAuthCredentialSaveFailureCanRecover(t *testing.T) {
 }
 
 func TestUserOAuthBlockedExchangeDoesNotPinDatabaseAndCancels(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMailboxOAuthDisabled(t) {
+		return
+	}
+
 	entered := make(chan struct{}, 1)
 	f := newUserOAuthFixture(t, func(w http.ResponseWriter, r *http.Request) bool {
 		if r.URL.Path != "/token" {
@@ -353,6 +373,11 @@ func TestUserOAuthBlockedExchangeDoesNotPinDatabaseAndCancels(t *testing.T) {
 }
 
 func TestUserOAuthConcurrentCallbacksReuseAccount(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMailboxOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserOAuthFixture(t, nil)
 	a, b := f.start(t, "alice", "gmail", "add"), f.start(t, "alice", "gmail", "add")
 	results := make(chan *httptest.ResponseRecorder, 2)
@@ -372,6 +397,11 @@ func TestUserOAuthConcurrentCallbacksReuseAccount(t *testing.T) {
 }
 
 func TestUserOAuthRoutesUseScopedCredentials(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMailboxOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserOAuthFixture(t, nil)
 	syncer := mail.NewSyncOrchestrator(f.h.db, nil, nil, nil)
 	worker, err := mail.NewUserIMAP(f.h.userStorageContext, f.h.userAccounts, store.NewBlobStore(t.TempDir()), syncer.Events())
@@ -405,6 +435,11 @@ func TestUserOAuthRoutesUseScopedCredentials(t *testing.T) {
 }
 
 func TestUserOAuthSessionExpiryAndEmailMismatch(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMailboxOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserOAuthFixture(t, nil)
 	state := f.start(t, "alice", "gmail", "add")
 	other, err := f.h.auth.CreateSession(t.Context(), "alice", "second browser")
@@ -439,6 +474,11 @@ func TestUserOAuthSessionExpiryAndEmailMismatch(t *testing.T) {
 }
 
 func TestUserOAuthReconnectDeletionDrainsAndRejectsPublication(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMailboxOAuthDisabled(t) {
+		return
+	}
+
 	entered, release := make(chan struct{}, 1), make(chan struct{})
 	f := newUserOAuthFixture(t, func(w http.ResponseWriter, r *http.Request) bool {
 		if r.URL.Path != "/token" {
@@ -515,6 +555,11 @@ func TestUserOAuthReconnectDeletionDrainsAndRejectsPublication(t *testing.T) {
 }
 
 func TestUserOAuthEditingRejectsForeignOwnerAndConnectionChange(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMailboxOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserOAuthFixture(t, nil)
 	assertOAuthSuccess(t, f.callback("alice", "gmail", f.start(t, "alice", "gmail", "add"), "alice-grant"))
 	id := f.accounts(t, "alice")[0].ID
@@ -539,6 +584,11 @@ func TestUserOAuthEditingRejectsForeignOwnerAndConnectionChange(t *testing.T) {
 }
 
 func TestUserOAuthPartialSetupReportsFailures(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMailboxOAuthDisabled(t) {
+		return
+	}
+
 	for _, stage := range []string{"creation", "metadata", "worker"} {
 		t.Run(stage, func(t *testing.T) {
 			f := newUserOAuthFixture(t, nil)
@@ -588,6 +638,11 @@ func TestUserOAuthPartialSetupReportsFailures(t *testing.T) {
 }
 
 func TestUserOAuthLookupRejectsDifferentEmailForSameSubject(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cMailboxOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserOAuthFixture(t, nil)
 	assertOAuthSuccess(t, f.callback("alice", "gmail", f.start(t, "alice", "gmail", "add"), "alice-grant"))
 	if _, err := f.h.userAccounts.FindOAuthAccount(t.Context(), "alice", "gmail", "same-subject", "other@mail.test"); err == nil {

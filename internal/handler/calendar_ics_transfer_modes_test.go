@@ -180,6 +180,11 @@ func managedCalDAVTransferSetup(t *testing.T, api *fakeCalDAVCalendar) calendarT
 // A CalDAV calendar imports and exports through the handlers in both
 // stores, a second import adding nothing.
 func TestCalDAVCalendarTransferInEachMode(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"shared", "managed"} {
 		t.Run(mode, func(t *testing.T) {
 			api := &fakeCalDAVCalendar{username: "alice-calendar", password: "calendar-secret", resources: map[string]string{}}
@@ -241,6 +246,11 @@ func (s calendarTransferSetup) export(t *testing.T) string {
 // Google and Microsoft calendars import and export through the handlers in
 // both stores, a second import adding nothing.
 func TestCalendarTransferInEachMode(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, provider := range []string{providers.ProviderGmail, providers.ProviderOutlook} {
 		for _, mode := range []string{"shared", "managed"} {
 			t.Run(provider+" "+mode, func(t *testing.T) {

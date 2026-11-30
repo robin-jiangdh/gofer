@@ -173,6 +173,11 @@ func incomingOutcome(t *testing.T, h *Handler, id int64) string {
 }
 
 func TestCalendarIncomingWorkerSignedReplyAndOrdering(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	h, f := calendarIncomingFixture(t)
 	stamp := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
 	raw := incomingReplyMail(t, h, f, "ACCEPTED", stamp, true)
@@ -219,6 +224,11 @@ func TestCalendarIncomingWorkerSignedReplyAndOrdering(t *testing.T) {
 }
 
 func TestCalendarIncomingWorkerLostConfirmationAndConflict(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"lost confirmation", "conflict", "unconfirmed status"} {
 		t.Run(mode, func(t *testing.T) {
 			h, f := calendarIncomingFixture(t)
@@ -251,6 +261,11 @@ func TestCalendarIncomingWorkerLostConfirmationAndConflict(t *testing.T) {
 }
 
 func TestCalendarIncomingWorkerIgnoresUnsafeReplies(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"unsigned", "old sequence", "server scheduled", "foreign organizer", "removed guest", "canceled", "wrong UID", "other mailbox", "deselected"} {
 		t.Run(mode, func(t *testing.T) {
 			h, f := calendarIncomingFixture(t)

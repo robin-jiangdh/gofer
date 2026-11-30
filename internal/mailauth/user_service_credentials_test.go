@@ -17,6 +17,10 @@ import (
 )
 
 func TestUserServiceCredentialsCachedAccessAndLocalGrantChecks(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	var calls atomic.Int32
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1); http.Error(w, "unexpected refresh", 500) }))
 	googleScopes := GoogleCalendarReadOnlyScope + " " + GoogleCalendarEventsScope
@@ -75,6 +79,10 @@ func TestUserServiceCredentialsCachedAccessAndLocalGrantChecks(t *testing.T) {
 	}
 }
 func TestUserServiceCredentialsGraphRefreshPreservesMailboxAndRequestedScope(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	for _, purpose := range []userCredentialPurpose{userCredentialContacts, userCredentialCalendarRead, userCredentialCalendarWrite} {
 		t.Run(fmt.Sprint(purpose), func(t *testing.T) {
 			var calls atomic.Int32
@@ -141,6 +149,10 @@ func TestUserServiceCredentialsGraphRefreshPreservesMailboxAndRequestedScope(t *
 	}
 }
 func TestUserServiceCredentialsMailboxRefreshKeepsKnownGraphCalendarGrant(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		if r.FormValue("scope") != strings.Join(microsoftGraphMailScopes(), " ") {
@@ -169,6 +181,10 @@ func TestUserServiceCredentialsMailboxRefreshKeepsKnownGraphCalendarGrant(t *tes
 	}
 }
 func TestUserServiceCredentialsGrantCheckDoesNotWaitForRefresh(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	entered, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	unblock := func() { once.Do(func() { close(release) }) }
@@ -206,6 +222,10 @@ func TestUserServiceCredentialsGrantCheckDoesNotWaitForRefresh(t *testing.T) {
 	}
 }
 func TestUserServiceCredentialsRejectLateGraphRotation(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"reconnect", "identity", "disabled", "deletion", "shutdown"} {
 		t.Run(change, func(t *testing.T) {
 			entered, release := make(chan struct{}), make(chan struct{})
@@ -273,6 +293,10 @@ func TestUserServiceCredentialsRejectLateGraphRotation(t *testing.T) {
 	}
 }
 func TestUserServiceCredentialsOlderSchemaKeepsOnlyRecordedGrants(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	for _, known := range []bool{true, false} {
 		t.Run(fmt.Sprint(known), func(t *testing.T) {
 			f := newUserCredentialFixture(t, nil)
@@ -308,6 +332,10 @@ func TestUserServiceCredentialsOlderSchemaKeepsOnlyRecordedGrants(t *testing.T) 
 }
 
 func TestUserServiceCredentialsMissingGraphScopeCannotRelabelCachedAccess(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	var calls atomic.Int32
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
@@ -331,6 +359,10 @@ func TestUserServiceCredentialsMissingGraphScopeCannotRelabelCachedAccess(t *tes
 	}
 }
 func TestUserServiceCredentialsGoogleRefreshPreservesPurposeAndRevokedAccess(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	for _, write := range []bool{true, false} {
 		t.Run(fmt.Sprint(write), func(t *testing.T) {
 			var calls atomic.Int32
@@ -361,6 +393,10 @@ func TestUserServiceCredentialsGoogleRefreshPreservesPurposeAndRevokedAccess(t *
 	}
 }
 func TestUserServiceCredentialsScopeFailuresAndRetryHints(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	for _, status := range []int{429, 503} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -383,6 +419,10 @@ func TestUserServiceCredentialsScopeFailuresAndRetryHints(t *testing.T) {
 }
 
 func TestUserServiceCredentialsGraphScopeAliasesStayResourceBound(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	cases := []struct {
 		scopes  string
 		allowed bool
@@ -427,6 +467,10 @@ func TestUserServiceCredentialsGraphScopeAliasesStayResourceBound(t *testing.T) 
 	}
 }
 func TestUserServiceCredentialsRejectPartialGraphResponseScope(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "read-only", "refresh_token": "rotated", "expires_in": 3600, "scope": "Calendars.Read"})
@@ -442,6 +486,10 @@ func TestUserServiceCredentialsRejectPartialGraphResponseScope(t *testing.T) {
 }
 
 func TestUserServiceCredentialsFailedPublicationCannotLeakTokenOrRotation(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "fresh-contact", "refresh_token": "rotated", "expires_in": 3600, "scope": "Contacts.ReadWrite"})
@@ -465,6 +513,10 @@ func TestUserServiceCredentialsFailedPublicationCannotLeakTokenOrRotation(t *tes
 	}
 }
 func TestUserServiceCredentialsGoogleRetryHintAndEmptyServiceToken(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	for _, empty := range []bool{true, false} {
 		t.Run(fmt.Sprint(empty), func(t *testing.T) {
 			f := newUserCredentialFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

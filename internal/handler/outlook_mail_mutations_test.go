@@ -21,6 +21,11 @@ import (
 )
 
 func TestOutlookGraphMutationUsesProviderMessageIDAndCachesMovedID(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "outlook") {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -171,6 +176,11 @@ func TestOutlookGraphMutationUsesProviderMessageIDAndCachesMovedID(t *testing.T)
 }
 
 func TestOutlookGraphPermanentDeleteUsesProviderAPI(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "outlook") {
+		return
+	}
+
 	ctx := t.Context()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -270,6 +280,11 @@ func TestOutlookGraphPermanentDeleteUsesProviderAPI(t *testing.T) {
 }
 
 func TestOutlookGraphBodyFetchUsesProviderMessageID(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "outlook") {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -360,6 +375,11 @@ func TestOutlookGraphBodyFetchUsesProviderMessageID(t *testing.T) {
 }
 
 func TestOutlookGraphAttachmentFetchMaterializesProviderAttachment(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "outlook") {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
@@ -473,6 +493,11 @@ func TestOutlookGraphAttachmentFetchMaterializesProviderAttachment(t *testing.T)
 }
 
 func TestOutlookGraphInlineContentMaterializesProviderAttachment(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "outlook") {
+		return
+	}
+
 	ctx := context.Background()
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {

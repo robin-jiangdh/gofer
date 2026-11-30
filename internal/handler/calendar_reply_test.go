@@ -72,6 +72,11 @@ func queueReplyThroughHandler(t *testing.T, h *Handler) string {
 }
 
 func TestCalendarReplyHandlerAndRecovery(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"success", "calendar-race", "calendar-unconfirmed", "identity-changed", "invitation-changed", "server-changed", "deselected", "cancel", "ambiguous", "resend", "failed-retry"} {
 		t.Run(mode, func(t *testing.T) {
 			h, f := calendarReplyHandlerFixture(t)

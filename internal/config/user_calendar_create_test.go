@@ -18,6 +18,10 @@ func ownedCalendarCreateResult() storage.CalendarEvent {
 }
 
 func TestUserCalendarCreateDurableOwnershipEvictionAndReplay(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	system, _, accounts, _ := newCalendarControlFixture(t)
 	claims := map[string]*UserCalendarCreateClaim{}
 	for _, owner := range []string{"alice", "bob"} {
@@ -85,6 +89,10 @@ func TestUserCalendarCreateDurableOwnershipEvictionAndReplay(t *testing.T) {
 }
 
 func TestUserCalendarCreatePrincipalRepairAndLegacyResults(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"repair", "principal", "collection", "legacy-pending", "legacy-completed"} {
 		t.Run(mode, func(t *testing.T) {
 			_, _, accounts, _ := newCalendarControlFixture(t)
@@ -134,6 +142,10 @@ func TestUserCalendarCreatePrincipalRepairAndLegacyResults(t *testing.T) {
 }
 
 func TestUserCalendarCreateSeriesAndExistingCachePreserved(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"series", "existing-cache"} {
 		t.Run(mode, func(t *testing.T) {
 			_, _, accounts, _ := newCalendarControlFixture(t)
@@ -183,6 +195,10 @@ func TestUserCalendarCreateSeriesAndExistingCachePreserved(t *testing.T) {
 }
 
 func TestUserCalendarCreateRequiresBoundWritableAuthority(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, routing, accounts, _ := newCalendarControlFixture(t)
 	source, err := accounts.SnapshotCalendarSource(t.Context(), "alice", "same-source")
 	if err != nil {
@@ -223,6 +239,10 @@ func TestUserCalendarCreateRequiresBoundWritableAuthority(t *testing.T) {
 }
 
 func TestUserCalendarCreateWriterWaitAndAtomicRollback(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, operation := range []string{"begin", "publish"} {
 		modes := []string{"source", "settings", "owner", "account", "grant", "trigger-source", "trigger-request", "trigger-ignore", "input-copy"}
 		if operation == "publish" {

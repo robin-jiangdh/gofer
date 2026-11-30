@@ -27,6 +27,10 @@ func discoveredCalendarInputs() []storage.CalendarSource {
 }
 
 func TestUserCalendarDiscoveryCopiesAndAtomicallyPreservesOwnedIdentity(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	system, routing, accounts, owners := newCalendarControlFixture(t)
 	alice, bob := owners["alice"].ID, owners["bob"].ID
 	snapshot := calendarDiscoveryFor(t, accounts, "alice", alice)
@@ -123,6 +127,10 @@ func TestUserCalendarDiscoveryCopiesAndAtomicallyPreservesOwnedIdentity(t *testi
 }
 
 func TestUserCalendarDiscoveryAtomicFaultsAndRetry(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, fault := range []string{"settings", "settings-ignore", "source", "source-ignore", "sync-state", "sync-state-ignore", "missing", "missing-ignore"} {
 		t.Run(fault, func(t *testing.T) {
 			_, _, accounts, owners := newCalendarControlFixture(t)
@@ -171,6 +179,10 @@ func TestUserCalendarDiscoveryAtomicFaultsAndRetry(t *testing.T) {
 }
 
 func TestUserCalendarDiscoveryWriterWaitRejectsChangedAuthority(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"owner", "account", "connection", "caldav", "selection", "source"} {
 		t.Run(change, func(t *testing.T) {
 			system, _, accounts, owners := newCalendarControlFixture(t)

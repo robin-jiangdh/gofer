@@ -37,6 +37,10 @@ func ownedCalendarWorkerFixture(t *testing.T, api http.Handler, owners ...string
 }
 
 func TestUserCalendarWorkersStartupWakeRecoveryAndCadence(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	var mu sync.Mutex
 	calls := map[string]int{}
 	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -171,6 +175,10 @@ func TestUserCalendarWorkersStartupWakeRecoveryAndCadence(t *testing.T) {
 }
 
 func TestUserCalendarWorkersRootShutdownJoinsBlockedProviderAndOtherOwner(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	entered := make(chan struct{})
 	var once sync.Once
 	var mu sync.Mutex
@@ -239,6 +247,11 @@ func TestUserCalendarWorkersRootShutdownJoinsBlockedProviderAndOtherOwner(t *tes
 }
 
 func TestUserCalendarFlightJoinsMatchingWindowsAndSerializesOthers(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	entered, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	var mu sync.Mutex
@@ -334,6 +347,11 @@ func (c *calendarFlightWaitContext) Done() <-chan struct{} {
 }
 
 func TestUserCalendarFlightActionAndSyncUseSameGateOrder(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	// An action already owns the account gate when a sync begins. The sync may
 	// reserve coalescing state, but must not take the source lock while waiting
 	// for that gate; doing so would prevent this action from ever making progress.

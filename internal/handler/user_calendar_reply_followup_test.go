@@ -160,6 +160,11 @@ func ownedReplyJob(t *testing.T, f *userContactPushFixture, id string) storage.C
 }
 
 func TestUserCalendarReplyFollowupNativeReadConditionalPUTAndRecovery(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"success", "already-saved", "version-conflict", "rejected", "lost-put-ack", "readback-failure", "malformed-readback"} {
 		t.Run(mode, func(t *testing.T) {
 			api := newOwnedReplyFollowupAPI(t, mode)
@@ -227,6 +232,11 @@ func TestUserCalendarReplyFollowupNativeReadConditionalPUTAndRecovery(t *testing
 }
 
 func TestUserCalendarReplyFollowupRealSMTPAcceptanceThenNativeSave(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	host, port, smtpCalls, done := ownedReplySMTPServer(t, "250 accepted", nil)
 	api := newOwnedReplyFollowupAPI(t, "success")
 	f, id, _ := ownedReplyDeliveryFixture(t, host, port, nil, api)
@@ -250,6 +260,11 @@ func TestUserCalendarReplyFollowupRealSMTPAcceptanceThenNativeSave(t *testing.T)
 }
 
 func TestUserCalendarReplyFollowupRechecksGenerationAndConfigurationDuringHTTP(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"generation", "smtp", "calendar", "nonce", "eviction"} {
 		t.Run(mode, func(t *testing.T) {
 			api := newOwnedReplyFollowupAPI(t, "success")
@@ -307,6 +322,11 @@ func TestUserCalendarReplyFollowupRechecksGenerationAndConfigurationDuringHTTP(t
 }
 
 func TestUserCalendarReplyFollowupRootCancellationKeepsAcceptedMailPending(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	api := newOwnedReplyFollowupAPI(t, "success")
 	f, id, _ := ownedReplyDeliveryFixture(t, "127.0.0.1", 25251, nil, api)
 	markOwnedReplyAccepted(t, f, id)
@@ -333,6 +353,10 @@ func TestUserCalendarReplyFollowupRootCancellationKeepsAcceptedMailPending(t *te
 }
 
 func TestUserCalendarReplyFollowupBackgroundWorkerRecoversWithoutSecondEmail(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	host, port, smtpCalls, done := ownedReplySMTPServer(t, "250 accepted", nil)
 	api := newOwnedReplyFollowupAPI(t, "readback-failure")
 	f, id, _ := ownedReplyDeliveryFixture(t, host, port, nil, api)

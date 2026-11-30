@@ -65,6 +65,11 @@ func (f *fakeGoogleCalendarList) ServeHTTP(w http.ResponseWriter, r *http.Reques
 // refuses, Gofer keeps the color itself, and syncing the calendar list
 // again leaves it alone. A failure on Google's side changes nothing.
 func TestCalendarColorOnGoogle(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	api := &fakeGoogleCalendarList{colors: map[string]string{"alice@example.com": "#9fe1e7", "club@group.calendar.google.com": "#16a765"}}
 	f := newUserContactPushFixture(t, "gmail", api)
 	previous := googleCalendarAPIBaseURL
@@ -235,6 +240,11 @@ func (f *fakeOutlookCalendarColors) ServeHTTP(w http.ResponseWriter, r *http.Req
 // its own, Gofer keeps the color itself until Outlook's changes; a failure
 // on Microsoft's side changes nothing.
 func TestCalendarColorOnOutlook(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	api := &fakeOutlookCalendarColors{colors: map[string]string{"main": "", "club": "#abebdc"}}
 	f := newUserContactPushFixture(t, "outlook", api)
 	previous := outlookGraphBaseURL
@@ -410,6 +420,11 @@ func (f *fakeCalDAVCalendarColors) ServeHTTP(w http.ResponseWriter, r *http.Requ
 // leaves the color kept in Gofer; a failure on the server changes nothing,
 // and a calendar gone from it is gone.
 func TestCalendarColorOnCalDAV(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	dav := &fakeCalDAVCalendarColors{colors: map[string]string{"/calendars/home/": "#16A765FF"}}
 	server := httptest.NewServer(dav)
 	defer server.Close()
@@ -496,6 +511,11 @@ func TestCalendarColorOnCalDAV(t *testing.T) {
 // request the color it kept. A server that refuses it, or keeps another,
 // leaves the color kept in Gofer; a calendar it no longer has is gone.
 func TestCalendarColorOnJMAP(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	h, db := newAccountOwnershipTestHandler(t)
 	fake := &jmapCalendarsTestServer{password: "saved-secret", colors: map[string]string{"c1": "#16A765"}}
 	fake.set("s1", map[string]string{})

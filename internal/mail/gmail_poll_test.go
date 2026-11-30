@@ -15,6 +15,10 @@ import (
 )
 
 func TestCheckGmailAPIProfileDetectsChangedHistory(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	t.Setenv("GOFER_GMAIL_API_SYNC", "1")
 	db := newLabelSyncTestDB(t)
@@ -65,6 +69,10 @@ func TestCheckGmailAPIProfileDetectsChangedHistory(t *testing.T) {
 }
 
 func TestCheckGmailAPIProfileSkipsUnchangedHistory(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	t.Setenv("GOFER_GMAIL_API_SYNC", "1")
 	db := newLabelSyncTestDB(t)
@@ -161,6 +169,10 @@ func TestPollGmailAPIAccountSkipsProfileCheckWhileSyncRunning(t *testing.T) {
 // its delta link, starts the sync when there is one, and leaves an Inbox
 // still being imported to the regular sync.
 func TestPollOutlookAccountChecksInboxDeltaLink(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	seedOutlookGraphFolder(t, ctx, db)

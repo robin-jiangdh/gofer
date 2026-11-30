@@ -19,6 +19,11 @@ import (
 )
 
 func TestHandleTestAccountUsesGraphForOutlook(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "outlook") {
+		return
+	}
+
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
 		t.Fatalf("storage.New() error = %v", err)

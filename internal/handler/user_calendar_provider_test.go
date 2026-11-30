@@ -31,6 +31,11 @@ func ownedCalendarAction(t *testing.T, f *userContactPushFixture, owner string, 
 }
 
 func TestUserCalendarProviderReplaysOnlyRejectedRequestWithScopedWriteGrant(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, method := range []string{http.MethodPatch, http.MethodPost, http.MethodDelete} {
 		t.Run(method, func(t *testing.T) {
 			var calls, refreshes atomic.Int32
@@ -98,6 +103,11 @@ func TestUserCalendarProviderReplaysOnlyRejectedRequestWithScopedWriteGrant(t *t
 }
 
 func TestUserCalendarProviderDoesNotReplayAmbiguousWritesAndPersistsCooldown(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, status := range []int{408, 429, 500, 503, 307} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			var calls, refreshes atomic.Int32
@@ -134,6 +144,11 @@ func TestUserCalendarProviderDoesNotReplayAmbiguousWritesAndPersistsCooldown(t *
 }
 
 func TestUserCalendarProvider401ReplayIsBoundedAndRequiresReproducibleBody(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, replayable := range []bool{false, true} {
 		t.Run(map[bool]string{false: "streamed-body", true: "second-401"}[replayable], func(t *testing.T) {
 			var refreshes, calls atomic.Int32
@@ -181,6 +196,11 @@ func TestUserCalendarProvider401ReplayIsBoundedAndRequiresReproducibleBody(t *te
 }
 
 func TestUserCalendarProviderGoogleCalendarSpecificCapabilityAndOpaqueIdentity(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newUserContactPushFixture(t, "gmail", http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("endpoint check reached provider") }))
 	expires := time.Now().Add(time.Hour)
 	if err := f.h.userCredentials.UpsertForUser(t.Context(), "alice", f.accounts["alice"].ID, "google", "subject", "alice-access", "alice-refresh", "Bearer", &expires, mailauth.GoogleCalendarReadOnlyScope+" "+mailauth.GoogleCalendarEventsScope); err != nil {
@@ -214,6 +234,11 @@ func TestUserCalendarProviderGoogleCalendarSpecificCapabilityAndOpaqueIdentity(t
 }
 
 func TestUserCalendarProviderRechecksAuthorityAfterResponseWithoutStoreLease(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"reconnect", "deselected", "central-account", "owner"} {
 		t.Run(change, func(t *testing.T) {
 			entered, release := make(chan struct{}), make(chan struct{})
@@ -297,6 +322,11 @@ func TestUserCalendarProviderRechecksAuthorityAfterResponseWithoutStoreLease(t *
 }
 
 func TestUserCalendarProviderJoinedRootShutdownCancelsNetwork(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	entered := make(chan struct{})
 	f := ownedCalendarWorkerFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		close(entered)
@@ -334,6 +364,11 @@ func TestUserCalendarProviderJoinedRootShutdownCancelsNetwork(t *testing.T) {
 }
 
 func TestUserCalendarProviderEndpointPreservesOpaqueIDsAndMethods(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := ownedCalendarWorkerFixture(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("endpoint unit check dispatched HTTP") }), "alice")
 	if err := f.h.userAccounts.WithUser(t.Context(), "alice", func(_ *config.AccountStore, db *storage.DB) error {
 		_, err := db.Write().Exec(`UPDATE calendar_sources SET remote_id='opaque/identifier' WHERE id='same-source'`)
@@ -379,6 +414,11 @@ func TestUserCalendarProviderEndpointPreservesOpaqueIDsAndMethods(t *testing.T) 
 }
 
 func TestUserCalendarProviderDAVCredentialsCollectionAndPrincipal(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	f := newUserContactPushFixture(t, "carddav", http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	if err := f.h.userAccounts.WithUser(t.Context(), "alice", func(local *config.AccountStore, db *storage.DB) error {
 		if err := local.SaveCalDAVConfig(t.Context(), "alice", f.accounts["alice"].ID, "https://dav.test/", "alice-calendar", "calendar-secret", false); err != nil {

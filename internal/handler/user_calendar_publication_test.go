@@ -15,6 +15,11 @@ import (
 )
 
 func TestUserCalendarPublicationProviderReadPatchAndGuardedCache(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, mode := range []string{"confirmed", "cooldown", "reconnected-before-writer"} {
 		t.Run(mode, func(t *testing.T) {
 			var gets, patches atomic.Int32

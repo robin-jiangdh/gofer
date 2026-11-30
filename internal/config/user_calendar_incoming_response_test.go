@@ -11,6 +11,10 @@ import (
 )
 
 func TestUserCalendarIncomingResponseClaimsRejectForeignAndDiagnosticInputs(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, accounts, candidates := ownedIncomingMessageFixture(t)
 	m, err := accounts.SnapshotCalendarIncomingMessage(t.Context(), candidates["alice"])
 	if err != nil {
@@ -74,6 +78,10 @@ func TestUserCalendarIncomingResponseClaimsRejectForeignAndDiagnosticInputs(t *t
 }
 
 func TestUserCalendarIncomingReservationRechecksAfterWriterAndTriggers(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, fault := range []string{"ignore", "sender", "receipt", "credentials", "event", "ambiguity", "reservation"} {
 		t.Run(fault, func(t *testing.T) {
 			_, accounts, candidates := ownedIncomingMessageFixture(t)
@@ -131,6 +139,10 @@ func TestUserCalendarIncomingReservationRechecksAfterWriterAndTriggers(t *testin
 }
 
 func TestUserCalendarIncomingDeadlineRechecksCentralGuard(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, accounts, candidates := ownedIncomingMessageFixture(t)
 	c := candidates["alice"]
 	if err := accounts.WithUser(t.Context(), "alice", func(_ *AccountStore, db *storage.DB) error {

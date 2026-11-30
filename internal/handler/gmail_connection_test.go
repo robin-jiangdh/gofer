@@ -16,6 +16,10 @@ import (
 )
 
 func TestHandleTestAccountUsesGmailAPIForGmail(t *testing.T) {
+	if stage6cGmailDisabled(t) {
+		return
+	}
+
 	db, err := storage.New(filepath.Join(t.TempDir(), "gofer.db"))
 	if err != nil {
 		t.Fatalf("storage.New() error = %v", err)

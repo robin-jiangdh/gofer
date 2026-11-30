@@ -18,9 +18,14 @@ import (
 	"github.com/cristianadrielbraun/gofer/internal/translation"
 )
 
-func newOwnedMessageContentFixture(t *testing.T) *userContactPushFixture {
+func newOwnedMessageContentFixture(t *testing.T, contactFixture ...*userContactPushFixture) *userContactPushFixture {
 	t.Helper()
-	f := newUserContactPushFixture(t, "carddav", http.NotFoundHandler())
+	var f *userContactPushFixture
+	if len(contactFixture) > 0 {
+		f = contactFixture[0]
+	} else {
+		f = newUserContactPushFixture(t, "carddav", http.NotFoundHandler())
+	}
 	f.h.blobStore = f.h.userIMAP.Blobs()
 	f.h.db = f.system
 	f.h.messageFileKey = newMessageFileKey()

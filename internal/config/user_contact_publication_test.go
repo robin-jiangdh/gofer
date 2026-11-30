@@ -430,6 +430,10 @@ func TestUserContactBookPublicationLegacyCursorAndScope(t *testing.T) {
 }
 
 func TestUserJMAPContactPublicationImportsRemovesAndKeepsState(t *testing.T) {
+	if stage6cProviderDisabled(t, "jmap") {
+		return
+	}
+
 	_, _, accounts, owners := newServiceAccountFixture(t)
 	id := owners["alice"].ID
 	snapshot := serviceSnapshotFor(t, accounts, "alice", id)

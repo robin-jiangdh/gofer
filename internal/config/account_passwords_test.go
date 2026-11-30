@@ -2,6 +2,8 @@ package config
 
 import (
 	"crypto/rand"
+	"errors"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"io"
 	"testing"
 
@@ -59,19 +61,19 @@ func TestStoredPasswordsOnlyWorkForTheirOwnAccount(t *testing.T) {
 	if err := store.SaveContactSyncConfig(ctx, "default", victim.ID, models.ContactSyncConfig{Enabled: true, BaseURL: "https://dav.example.com/"}, "rosa-contacts-secret"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveCalDAVConfig(ctx, "default", victim.ID, "https://dav.example.com/", "rosa", "rosa-calendar-secret", false); err != nil {
+	if err := store.SaveCalDAVConfig(ctx, "default", victim.ID, "https://dav.example.com/", "rosa", "rosa-calendar-secret", false); !errors.Is(err, providers.ErrProviderDisabled) {
 		t.Fatal(err)
 	}
 	if password, err := store.DecryptContactSyncPassword(ctx, "default", victim.ID); err != nil || password != "rosa-contacts-secret" {
 		t.Fatalf("DecryptContactSyncPassword() = %q, %v", password, err)
 	}
-	if password, err := store.CalDAVPassword(ctx, "default", victim.ID); err != nil || password != "rosa-calendar-secret" {
+	if password, err := store.CalDAVPassword(ctx, "default", victim.ID); !errors.Is(err, providers.ErrProviderDisabled) || password != "" {
 		t.Fatalf("CalDAVPassword() = %q, %v", password, err)
 	}
 	if _, err := db.Write().ExecContext(ctx, `UPDATE account_caldav_configs SET encrypted_password = (SELECT encrypted_password FROM account_contact_sync_configs) WHERE account_id = ?`, victim.ID); err != nil {
 		t.Fatal(err)
 	}
-	if password, err := store.CalDAVPassword(ctx, "default", victim.ID); err == nil {
+	if password, err := store.CalDAVPassword(ctx, "default", victim.ID); !errors.Is(err, providers.ErrProviderDisabled) {
 		t.Fatalf("contacts password decrypted as the calendar password: %q", password)
 	}
 }

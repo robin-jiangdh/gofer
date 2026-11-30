@@ -9,6 +9,7 @@ import (
 
 	"github.com/cristianadrielbraun/gofer/internal/config"
 	"github.com/cristianadrielbraun/gofer/internal/mail"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"github.com/cristianadrielbraun/gofer/internal/storage"
 )
 
@@ -39,6 +40,10 @@ const calendarWorkerIdle = 30 * time.Second
 // Central due hints discover bounded account pages. Only the two workers open
 // local stores; no local lease survives a provider call or a dispatch wait.
 func (h *Handler) StartUserCalendarSync(ctx context.Context, options UserCalendarSyncOptions) error {
+	if err := providers.AllowedProvider(providers.CalendarEntry); err != nil {
+		return err
+	}
+
 	if ctx == nil || h.userIMAP == nil || h.userAccounts == nil || h.userStorage == nil {
 		return errors.New("owned calendar scheduling requires lifecycle, accounts and routing")
 	}

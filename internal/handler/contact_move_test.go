@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -35,29 +36,27 @@ func placeContactRequest(t *testing.T, h *Handler, id, action, place string) *ht
 // it where it was. Duplicate makes an independent contact in another place.
 func TestSharedMoveAndDuplicateContact(t *testing.T) {
 	ctx := context.Background()
-	h, db := newGmailAPITestHandler(t, ctx)
+	h, db := newIMAPContactStoreTestHandler(t)
 	var creates, fail int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/people:searchContacts":
-			_, _ = w.Write([]byte(`{"results":[]}`))
-		case r.Method == http.MethodPost && r.URL.Path == "/people:createContact":
+	useContactStoreDAV(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "REPORT":
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(207)
+			_, _ = io.WriteString(w, `<d:multistatus xmlns:d="DAV:"/>`)
+		case http.MethodPut:
 			if fail > 0 {
-				http.Error(w, `{"error":{"code":500,"message":"backend error"}}`, 500)
+				http.Error(w, "synthetic rejected write", 500)
 				return
 			}
 			creates++
-			_, _ = w.Write([]byte(`{"resourceName":"people/moved","etag":"etag-1"}`))
+			w.Header().Set("ETag", "etag-1")
+			w.WriteHeader(http.StatusCreated)
 		default:
-			t.Errorf("unexpected request %s %s", r.Method, r.URL.String())
+			t.Errorf("unexpected CardDAV request %s %s", r.Method, r.URL)
 			http.Error(w, "unexpected", 400)
 		}
 	}))
-	defer server.Close()
-	previousBase := googlePeopleAPIBaseURL
-	googlePeopleAPIBaseURL = server.URL
-	t.Cleanup(func() { googlePeopleAPIBaseURL = previousBase })
 
 	if err := db.UpsertObservedContact(ctx, "default", "Ada Seen", "ada@example.com", time.Now()); err != nil {
 		t.Fatal(err)
@@ -88,7 +87,7 @@ func TestSharedMoveAndDuplicateContact(t *testing.T) {
 	}
 	moved, _ := result["contact_id"].(string)
 	profile, err := db.GetContactProfile(ctx, "default", moved)
-	if err != nil || profile == nil || profile.Home != "account:acc" || profile.Origin != "observed" || creates != 1 {
+	if err != nil || profile == nil || profile.Home != "book:main-book" || profile.Origin != "observed" || creates != 1 {
 		t.Fatal("moved contact", profile, creates, err)
 	}
 	if gone, err := db.GetContact(ctx, "default", original); err != nil || gone != nil {
@@ -102,7 +101,7 @@ func TestSharedMoveAndDuplicateContact(t *testing.T) {
 	if err := db.Read().QueryRow(`SELECT is_suppressed FROM contact_observations WHERE normalized_email = 'ada@example.com'`).Scan(&suppressed); err != nil || suppressed != 0 {
 		t.Fatal("moving stopped Gofer collecting the address", suppressed, err)
 	}
-	if w := placeContactRequest(t, h, moved, "move", "account:acc"); w.Code != http.StatusBadRequest {
+	if w := placeContactRequest(t, h, moved, "move", "book:main-book"); w.Code != http.StatusBadRequest {
 		t.Fatal("move to where it already is", w.Code)
 	}
 

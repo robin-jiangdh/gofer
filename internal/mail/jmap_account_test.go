@@ -54,6 +54,10 @@ func jmapTestConfig(sessionURL string, allowPlaintext, allowPrivate bool) *model
 }
 
 func TestJMAPAccountClientReachesApprovedPlainHTTPServer(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	server := jmapTestServer(t, "")
 	client, err := newJMAPAccountClient(jmapTestConfig(server.URL+"/.well-known/jmap", true, true), "secret")
 	if err != nil {
@@ -69,6 +73,10 @@ func TestJMAPAccountClientReachesApprovedPlainHTTPServer(t *testing.T) {
 }
 
 func TestJMAPAccountClientNeedsPlaintextException(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	server := jmapTestServer(t, "")
 	_, err := newJMAPAccountClient(jmapTestConfig(server.URL+"/.well-known/jmap", false, true), "secret")
 	if err == nil || !strings.Contains(err.Error(), "HTTP plaintext exception") {
@@ -77,6 +85,10 @@ func TestJMAPAccountClientNeedsPlaintextException(t *testing.T) {
 }
 
 func TestJMAPAccountClientNeedsPrivateTargetException(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	server := jmapTestServer(t, "")
 	client, err := newJMAPAccountClient(jmapTestConfig(server.URL+"/.well-known/jmap", true, false), "secret")
 	if err != nil {
@@ -91,6 +103,10 @@ func TestJMAPAccountClientNeedsPrivateTargetException(t *testing.T) {
 // The approval covers one endpoint: an apiUrl on another port of the same
 // host is neither approved for plain HTTP nor as a private target.
 func TestJMAPAccountClientRefusesOtherPlainHTTPEndpoints(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	other := jmapTestServer(t, "")
 	server := jmapTestServer(t, other.URL+"/jmap/")
 	client, err := newJMAPAccountClient(jmapTestConfig(server.URL+"/.well-known/jmap", true, true), "secret")
@@ -108,6 +124,10 @@ func TestJMAPAccountClientRefusesOtherPlainHTTPEndpoints(t *testing.T) {
 }
 
 func TestJMAPAccountClientRefusesRedirectToOtherEndpoint(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	other := jmapTestServer(t, "")
 	redirecting := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, other.URL+"/.well-known/jmap", http.StatusTemporaryRedirect)
@@ -124,6 +144,10 @@ func TestJMAPAccountClientRefusesRedirectToOtherEndpoint(t *testing.T) {
 }
 
 func TestJMAPAccountClientRejectsOtherProviders(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	if _, err := newJMAPAccountClient(&models.AccountConfig{Provider: "imap"}, "secret"); err == nil {
 		t.Fatal("built a JMAP client for an IMAP account")
 	}
@@ -157,6 +181,10 @@ func TestJMAPSendingWarning(t *testing.T) {
 // Every request of an account with a proxy goes through it: the session and
 // the API calls it points to.
 func TestJMAPAccountClientGoesThroughTheAccountProxy(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	server := jmapTestServer(t, "")
 	proxy := netguardtest.StartHTTPProxy(t)
 	cfg := jmapTestConfig(server.URL+"/.well-known/jmap", true, true)

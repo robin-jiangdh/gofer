@@ -52,6 +52,11 @@ func TestProviderErrorsCarryRetryAfterAndSanitizeBodies(t *testing.T) {
 }
 
 func TestGmailSendCarriesRetryAfterSeconds(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	h, _ := newGmailAPITestHandler(t, ctx)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -146,6 +151,11 @@ func TestOAuthFailuresSeparatePermanentAuthorizationFromTemporaryOutages(t *test
 }
 
 func TestGmailRevokedOAuthStopsBeforeDeliveryRetryLoop(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cDisabledAccountEntry(t, "gmail") {
+		return
+	}
+
 	ctx := context.Background()
 	h, db := newGmailAPITestHandler(t, ctx)
 	var tokenCalls int

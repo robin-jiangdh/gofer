@@ -26,9 +26,9 @@ func testOAuthTokenCiphertext(t *testing.T, manager *Service, token string, vers
 
 func storedOAuthTokenRecord(t *testing.T, manager *Service, ctx context.Context, accountID, provider string, secrets ...string) oauthTokenRecord {
 	t.Helper()
-	record, err := manager.oauthTokenForAccount(ctx, accountID, provider)
+	record, err := manager.readOAuthTokenRecord(ctx, accountID, provider)
 	if err != nil {
-		t.Fatalf("oauthTokenForAccount() error = %v", err)
+		t.Fatalf("readOAuthTokenRecord() error = %v", err)
 	}
 	var plaintextAccess, plaintextRefresh string
 	var accessCiphertext, refreshCiphertext []byte

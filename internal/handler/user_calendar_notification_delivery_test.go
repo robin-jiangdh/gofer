@@ -121,6 +121,11 @@ func ownedNotificationDeliveryFixture(t *testing.T, host string, port int, kind,
 }
 
 func TestUserCalendarNotificationDeliveryNativeDAVAndSMTP(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, kind := range []string{"request", "removed", "deleted"} {
 		for _, final := range []string{"250 accepted", "450 temporary", "550 rejected", "drop"} {
 			t.Run(kind+"/"+final, func(t *testing.T) {
@@ -227,6 +232,11 @@ func TestUserCalendarNotificationDeliveryNativeDAVAndSMTP(t *testing.T) {
 }
 
 func TestUserCalendarNotificationDeliveryRejectsChangedAuthorityDuringDAV(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, change := range []string{"smtp", "source", "owner"} {
 		t.Run(change, func(t *testing.T) {
 			f, id, calls := ownedNotificationDeliveryFixture(t, "127.0.0.1", 1, "request", "matching", func(f *userContactPushFixture) {
@@ -273,6 +283,11 @@ func TestUserCalendarNotificationDeliveryRejectsChangedAuthorityDuringDAV(t *tes
 }
 
 func TestUserCalendarNotificationDeliveryFreshDAVPreflight(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, tc := range []struct{ kind, remote, status string }{{"request", "mismatch", storage.OutgoingSendPending}, {"request", "missing", storage.OutgoingSendPending}, {"request", "server-agent", storage.OutgoingSendFailed}, {"removed", "readded", storage.OutgoingSendPending}, {"deleted", "matching", storage.OutgoingSendPending}, {"deleted", "unauthorized", storage.OutgoingSendPending}} {
 		t.Run(tc.kind+"/"+tc.remote, func(t *testing.T) {
 			f, id, calls := ownedNotificationDeliveryFixture(t, "127.0.0.1", 1, tc.kind, tc.remote, nil)
@@ -296,6 +311,11 @@ func TestUserCalendarNotificationDeliveryFreshDAVPreflight(t *testing.T) {
 }
 
 func TestUserCalendarNotificationDeliveryAcceptanceSurvivesSettingsAndCacheChanges(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	var f *userContactPushFixture
 	var id string
 	host, port, _, done := ownedReplySMTPServer(t, "250 accepted", func(string) {

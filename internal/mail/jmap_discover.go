@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"strings"
 	"time"
 
@@ -55,6 +56,10 @@ var ErrJMAPTokenRejected = errors.New("the JMAP server needs an API token instea
 // allowed that endpoint. A rejected login ends the search: the server was
 // found, and the password should not go on to the other candidates.
 func DiscoverJMAPSession(ctx context.Context, candidates []string, username, password string, policy JMAPEndpointPolicy) (string, *jmap.Session, error) {
+	if err := providers.AllowedProvider(providers.ProviderJMAP); err != nil {
+		return "", nil, err
+	}
+
 	failed := &JMAPDiscoveryError{}
 	for _, candidate := range candidates {
 		endpoint, err := jmap.ParseEndpoint(candidate)

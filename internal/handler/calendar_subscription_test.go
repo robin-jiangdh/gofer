@@ -60,10 +60,10 @@ const calendarFeedTestData = "BEGIN:VCALENDAR\r\n" +
 
 func TestNormalizeCalendarFeedURL(t *testing.T) {
 	for raw, want := range map[string]string{
-		"webcal://calendar.example.test/holidays.ics":      "https://calendar.example.test/holidays.ics",
+		"webcal://calendar.example.test/holidays.ics":       "https://calendar.example.test/holidays.ics",
 		" WEBCALS://calendar.example.test/a.ics?key=x#top ": "https://calendar.example.test/a.ics?key=x",
-		"https://calendar.example.test/feed":               "https://calendar.example.test/feed",
-		"HTTP://calendar.example.test/feed":                "http://calendar.example.test/feed",
+		"https://calendar.example.test/feed":                "https://calendar.example.test/feed",
+		"HTTP://calendar.example.test/feed":                 "http://calendar.example.test/feed",
 	} {
 		if got, err := normalizeCalendarFeedURL(raw); err != nil || got != want {
 			t.Errorf("normalize %q = %q, %v; want %q", raw, got, err, want)
@@ -268,6 +268,11 @@ func TestSharedCalendarSubscription(t *testing.T) {
 }
 
 func TestUserCalendarSubscription(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	feed := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/feed.ics" {
 			http.NotFound(w, r)

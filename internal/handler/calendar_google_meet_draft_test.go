@@ -19,6 +19,11 @@ import (
 )
 
 func TestGoogleMeetPreviewBeforeSaveRetainsSameLinkAndReplays(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, signature := range []bool{true, false} {
 		t.Run(fmt.Sprintf("signature=%t", signature), func(t *testing.T) {
 			testGoogleMeetPreviewBeforeSave(t, signature)

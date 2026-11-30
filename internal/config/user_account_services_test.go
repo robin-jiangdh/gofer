@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/cristianadrielbraun/gofer/internal/models"
+	"github.com/cristianadrielbraun/gofer/internal/providers"
 	"github.com/cristianadrielbraun/gofer/internal/storage"
 )
 
@@ -31,7 +32,16 @@ func newServiceAccountFixture(t *testing.T) (*storage.DB, *storage.AccountRoutin
 			if err := local.SaveContactSyncConfig(t.Context(), owner, owners[owner].ID, cfg, owner+"-contact-password"); err != nil {
 				return err
 			}
-			return local.SaveCalDAVConfig(t.Context(), owner, owners[owner].ID, "https://"+owner+".test/cal", owner, owner+"-calendar-password", false)
+			// Legacy persisted settings are test data, not calendar enablement.
+			tx, err := local.db.Write().BeginTx(t.Context(), nil)
+			if err != nil {
+				return err
+			}
+			defer tx.Rollback()
+			if err := local.saveCalDAVConfigTx(t.Context(), tx, owner, owners[owner].ID, "https://"+owner+".test/cal", owner, owner+"-calendar-password", false); err != nil {
+				return err
+			}
+			return tx.Commit()
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -65,16 +75,23 @@ func TestUserAccountServicesCopiesOwnerSettingsAndSecrets(t *testing.T) {
 			t.Fatal("snapshot slice escaped")
 		}
 		for _, check := range []struct {
-			getter func() (string, error)
-			want   string
+			getter   func() (string, error)
+			want     string
+			calendar bool
 		}{
-			{snapshot.MailboxPassword, owner + "-mail-password"},
-			{func() (string, error) { return snapshot.ContactSyncPassword("") }, owner + "-contact-password"},
-			{func() (string, error) { return snapshot.ContactSyncPassword("explicit") }, "explicit"},
-			{func() (string, error) { return snapshot.CalDAVPassword("", false) }, owner + "-calendar-password"},
-			{func() (string, error) { return snapshot.CalDAVPassword("ignored", true) }, owner + "-mail-password"},
+			{snapshot.MailboxPassword, owner + "-mail-password", false},
+			{func() (string, error) { return snapshot.ContactSyncPassword("") }, owner + "-contact-password", false},
+			{func() (string, error) { return snapshot.ContactSyncPassword("explicit") }, "explicit", false},
+			{func() (string, error) { return snapshot.CalDAVPassword("", false) }, owner + "-calendar-password", true},
+			{func() (string, error) { return snapshot.CalDAVPassword("ignored", true) }, owner + "-mail-password", true},
 		} {
 			got, err := check.getter()
+			if check.calendar {
+				if !errors.Is(err, providers.ErrProviderDisabled) || got != "" {
+					t.Fatal("calendar password enabled", err)
+				}
+				continue
+			}
 			if err != nil || got != check.want {
 				t.Fatal("password lookup failed", err)
 			}
@@ -129,6 +146,12 @@ func TestUserAccountServicesContactTogglePreservesConfigurationAndDefaults(t *te
 		}); err != nil {
 			t.Fatal(err)
 		}
+		if provider != "imap" {
+			if _, err := accounts.SnapshotServices(t.Context(), "alice", id); !errors.Is(err, providers.ErrProviderDisabled) {
+				t.Fatal(err)
+			}
+			continue
+		}
 		for _, enabled := range []bool{false, true} {
 			snapshot := serviceSnapshotFor(t, accounts, "alice", id)
 			err := accounts.SetContactServicesEnabled(t.Context(), snapshot, enabled)
@@ -164,6 +187,15 @@ func TestUserAccountServicesSaveRetainsBookIDsAndPasswords(t *testing.T) {
 	}
 	if password, err := after.ContactSyncPassword(""); err != nil || password != "alice-contact-password" {
 		t.Fatal("contact password lost", err)
+	}
+	if stage6cCalendarDisabled(t) {
+		if err := accounts.SaveCalDAVServices(t.Context(), after, "https://new.test/cal", "new-user", "", false); !errors.Is(err, providers.ErrProviderDisabled) {
+			t.Fatal(err)
+		}
+		if _, err := after.CalDAVPassword("", false); !errors.Is(err, providers.ErrProviderDisabled) {
+			t.Fatal(err)
+		}
+		return
 	}
 	if err := accounts.SaveCalDAVServices(t.Context(), after, "https://new.test/cal", "new-user", "", false); err != nil {
 		t.Fatal(err)
@@ -201,6 +233,12 @@ func TestUserAccountServicesRejectStaleMailboxIdentity(t *testing.T) {
 			if err := accounts.WithAccountForUser(t.Context(), "alice", id, func(_ *AccountStore, db *storage.DB) error { _, err := db.Write().Exec(tc.sql, id); return err }); err != nil {
 				t.Fatal(err)
 			}
+			if tc.name == "provider" {
+				if _, err := accounts.SnapshotServices(t.Context(), "alice", id); !errors.Is(err, providers.ErrProviderDisabled) {
+					t.Fatal(err)
+				}
+				return
+			}
 			cfg := snapshot.ContactConfig()
 			cfg.BaseURL = "https://stale.test/dav"
 			if err := accounts.SaveContactServices(t.Context(), snapshot, cfg, "stale"); !errors.Is(err, ErrAccountServicesChanged) {
@@ -209,7 +247,7 @@ func TestUserAccountServicesRejectStaleMailboxIdentity(t *testing.T) {
 			if err := accounts.SetContactServicesEnabled(t.Context(), snapshot, false); !errors.Is(err, ErrAccountServicesChanged) {
 				t.Fatal("stale contact toggle published", err)
 			}
-			if err := accounts.SaveCalDAVServices(t.Context(), snapshot, "https://stale.test/cal", "stale", "stale", false); !errors.Is(err, ErrAccountServicesChanged) {
+			if err := accounts.SaveCalDAVServices(t.Context(), snapshot, "https://stale.test/cal", "stale", "stale", false); !errors.Is(err, providers.ErrProviderDisabled) {
 				t.Fatal("stale calendar result published", err)
 			}
 			current := serviceSnapshotFor(t, accounts, "alice", id)
@@ -252,7 +290,11 @@ func TestUserAccountServicesRejectStaleConfigurationAndCursors(t *testing.T) {
 			} else {
 				err = accounts.SaveCalDAVServices(t.Context(), snapshot, "https://stale.test", "stale", "stale", false)
 			}
-			if !errors.Is(err, ErrAccountServicesChanged) {
+			want := ErrAccountServicesChanged
+			if !tc.contacts {
+				want = providers.ErrProviderDisabled
+			}
+			if !errors.Is(err, want) {
 				t.Fatal("stale result accepted", err)
 			}
 			if tc.contacts {
@@ -295,7 +337,10 @@ func TestUserAccountServicesIndependentServiceAndStatusUpdates(t *testing.T) {
 		if err := local.MarkContactSyncError(t.Context(), "alice", id, "transient"); err != nil {
 			return err
 		}
-		return local.SaveCalDAVConfig(t.Context(), "alice", id, "https://other.test/cal", "other", "other", false)
+		if err := local.SaveCalDAVConfig(t.Context(), "alice", id, "https://other.test/cal", "other", "other", false); !errors.Is(err, providers.ErrProviderDisabled) {
+			return err
+		}
+		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -310,7 +355,7 @@ func TestUserAccountServicesIndependentServiceAndStatusUpdates(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := accounts.SaveCalDAVServices(t.Context(), fresh, "https://final.test/cal", "final", "", false); err != nil {
+	if err := accounts.SaveCalDAVServices(t.Context(), fresh, "https://final.test/cal", "final", "", false); !errors.Is(err, providers.ErrProviderDisabled) {
 		t.Fatal("unrelated contact change rejected calendar", err)
 	}
 }
@@ -425,6 +470,10 @@ func TestUserAccountServicesRejectUnavailableOwnersAndUnboundSnapshots(t *testin
 }
 
 func TestUserAccountServicesBuiltinDefaultsAndCalDAVProviderGuard(t *testing.T) {
+	if stage6cProviderDisabled(t, "outlook") {
+		return
+	}
+
 	_, _, accounts, owners := newServiceAccountFixture(t)
 	id := owners["alice"].ID
 	if err := accounts.WithAccountForUser(t.Context(), "alice", id, func(_ *AccountStore, db *storage.DB) error {
@@ -467,7 +516,7 @@ func TestUserAccountServicesPasswordFallbackAndReadOnlySnapshots(t *testing.T) {
 	if password, err := snapshot.CalDAVPassword("", false); err == nil || password != "" {
 		t.Fatal("corrupt separate CalDAV credential accepted")
 	}
-	if password, err := snapshot.CalDAVPassword("replacement", false); err != nil || password != "replacement" {
+	if password, err := snapshot.CalDAVPassword("replacement", false); !errors.Is(err, providers.ErrProviderDisabled) || password != "" {
 		t.Fatal("submitted CalDAV replacement rejected", err)
 	}
 	if err := accounts.WithAccountForUser(t.Context(), "alice", id, func(_ *AccountStore, db *storage.DB) error {
@@ -482,6 +531,10 @@ func TestUserAccountServicesPasswordFallbackAndReadOnlySnapshots(t *testing.T) {
 }
 
 func TestUserAccountServicesCalDAVRollbackAllowsSameSnapshotRetry(t *testing.T) {
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	_, _, accounts, owners := newServiceAccountFixture(t)
 	id := owners["alice"].ID
 	snapshot := serviceSnapshotFor(t, accounts, "alice", id)
@@ -512,6 +565,10 @@ func TestUserAccountServicesCalDAVRollbackAllowsSameSnapshotRetry(t *testing.T) 
 }
 
 func TestUserAccountServicesBuiltinStoredDisableIsPreserved(t *testing.T) {
+	if stage6cProviderDisabled(t, "gmail") {
+		return
+	}
+
 	for _, provider := range []string{"gmail", "outlook"} {
 		for _, stored := range []string{"absent", "disabled", "enabled"} {
 			t.Run(provider+"/"+stored, func(t *testing.T) {
@@ -547,6 +604,9 @@ func TestUserAccountServicesRecheckLifecycleAfterWriterWait(t *testing.T) {
 	for _, kind := range []string{"contacts", "calendar", "contact-toggle"} {
 		for _, change := range []string{"disabled", "account_deleting"} {
 			t.Run(kind+"/"+change, func(t *testing.T) {
+				if kind == "calendar" && stage6cCalendarDisabled(t) {
+					return
+				}
 				system, routing, accounts, owners := newServiceAccountFixture(t)
 				id := owners["alice"].ID
 				snapshot := serviceSnapshotFor(t, accounts, "alice", id)
@@ -669,6 +729,10 @@ func TestUserAccountServicesValidateCopiedSetupIsReadOnlyAndBound(t *testing.T) 
 // discovery guesses from, and a changed session URL changes the account's
 // connection identity.
 func TestUserAccountServicesCopyJMAPSessionURL(t *testing.T) {
+	if stage6cProviderDisabled(t, "jmap") {
+		return
+	}
+
 	_, routing, accounts, owners := newServiceAccountFixture(t)
 	id := owners["alice"].ID
 	setSession := func(sessionURL string) {

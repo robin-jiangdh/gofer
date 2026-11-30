@@ -61,6 +61,11 @@ func (f *fakeCalendarAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // it and lists it selected; a Google grant from before Gofer asked for it
 // is told to reconnect, and nothing is made.
 func TestUserCalendarDiscoveryCreatesOAuthCalendar(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	for _, test := range []struct {
 		provider, oauthProvider, scopes string
 		allowed                         bool
@@ -181,6 +186,11 @@ func (f *fakeOutlookCalendars) ServeHTTP(w http.ResponseWriter, r *http.Request)
 // A per-user Outlook calendar is renamed and deleted on Microsoft's side,
 // with Gofer's list following; the account's main calendar isn't deleted.
 func TestUserCalendarRenameAndDeleteOnOutlook(t *testing.T) {
+	// Keep the former provider scenario below for an explicit re-enable.
+	if stage6cCalendarDisabled(t) {
+		return
+	}
+
 	api := &fakeOutlookCalendars{ids: []string{"main", "club"}, names: map[string]string{"main": "Calendar", "club": "Club"}}
 	f := newUserContactPushFixture(t, "outlook", api)
 	previous := outlookGraphBaseURL

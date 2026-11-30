@@ -83,6 +83,10 @@ func TestMicrosoftAccountOAuthURLForcesConsentForContacts(t *testing.T) {
 }
 
 func TestExchangeMicrosoftAccountCodeRequestsGraphMailScopes(t *testing.T) {
+	if stage6cOAuthDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	var gotScope string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

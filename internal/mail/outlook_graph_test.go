@@ -264,6 +264,10 @@ func TestSyncOutlookGraphFoldersImportsNestedFolders(t *testing.T) {
 }
 
 func TestSyncOutlookGraphAccountDoesNotFailOnCategoryCatalogError(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO accounts (id, user_id, provider, email_address) VALUES ('acc', 'default', ?, 'user@example.com')`, providers.ProviderOutlook); err != nil {
@@ -306,6 +310,10 @@ func TestSyncOutlookGraphAccountDoesNotFailOnCategoryCatalogError(t *testing.T) 
 }
 
 func TestSyncOutlookGraphAccountReturnsFolderSyncError(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO accounts (id, user_id, provider, email_address) VALUES ('acc', 'default', ?, 'user@example.com')`, providers.ProviderOutlook); err != nil {
@@ -353,6 +361,10 @@ func TestSyncOutlookGraphAccountReturnsFolderSyncError(t *testing.T) {
 }
 
 func TestSyncOutlookGraphAccountImportsFoldersMessagesAndDeltaCursor(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	ctx := context.Background()
 	db := newLabelSyncTestDB(t)
 	if _, err := db.Write().ExecContext(ctx, `INSERT INTO accounts (id, user_id, provider, email_address) VALUES ('acc', 'default', ?, 'user@example.com')`, providers.ProviderOutlook); err != nil {
@@ -1718,6 +1730,10 @@ func queryOutlookGraphVisibleThreadCount(t *testing.T, ctx context.Context, db *
 // In shared mode, an account whose Outlook sync was throttled waits for the
 // time Outlook asked for before syncing again.
 func TestSharedOutlookSyncWaitsAfterThrottling(t *testing.T) {
+	if stage6cMailDisabled(t) {
+		return
+	}
+
 	for _, throttled := range []string{"/me/mailFolders", "/me/mailFolders/folder-inbox/messages/delta"} {
 		t.Run(throttled, func(t *testing.T) {
 			ctx := context.Background()
